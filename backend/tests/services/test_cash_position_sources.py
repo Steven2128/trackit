@@ -21,6 +21,7 @@ from app.services.cash_position_sources import (
     default_horizon,
     expected_incomes,
     is_due_month,
+    later_obligations,
     planned_obligations,
 )
 from app.services.cash_position import AmountStatus
@@ -425,3 +426,39 @@ def test_held_money_shows_on_the_nearest_due_date_of_its_payment():
         SimpleNamespace(name="Sin línea", amount=Decimal("7000"), planned_payment_id=uuid.uuid4()),
     ]
     assert held_by_line(holds, refs) == {f"planned:{rent}:2026-11-24": Decimal("550000")}
+
+
+def test_rest_of_the_month_after_the_horizon_is_listed_until_paid() -> None:
+    # 4-Dec: horizon stops on the 20th, December's rent (24th) and the
+    # phone (21st) still show; the internet (5th) is inside the horizon.
+    rent = _pp("Arriendo", "850000", 24)
+    later = later_obligations(
+        today=date(2026, 12, 4),
+        horizon_end=date(2026, 12, 20),
+        planned_payments=[rent, _pp("Movistar", "30990", 21), _pp("Internet", "45000", 5)],
+        debts=[],
+        debt_payments=[],
+    )
+    assert [(o.name, o.due) for o in later] == [
+        ("Movistar (21/12)", date(2026, 12, 21)),
+        ("Arriendo (24/12)", date(2026, 12, 24)),
+    ]
+    paid = later_obligations(
+        today=date(2026, 12, 4),
+        horizon_end=date(2026, 12, 20),
+        planned_payments=[rent],
+        debts=[],
+        debt_payments=[],
+        records=[PaymentRecord(date(2026, 12, 24), Decimal("850000"), rent.id)],
+    )
+    assert paid[0].paid == Decimal("850000")
+
+
+def test_nothing_later_when_the_horizon_covers_the_month() -> None:
+    assert later_obligations(
+        today=date(2026, 12, 21),
+        horizon_end=date(2027, 1, 5),
+        planned_payments=[_pp("Arriendo", "850000", 24)],
+        debts=[],
+        debt_payments=[],
+    ) == []

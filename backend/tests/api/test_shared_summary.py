@@ -90,3 +90,44 @@ def test_people_get_their_own_balance() -> None:
     assert [p["name"] for p in people] == ["Jesús", "Diego"]
     assert Decimal(people[0]["balance"]) == Decimal("18925")
     assert Decimal(people[1]["balance"]) == 0
+
+
+class _OneSession(_Session):
+    async def execute(self, _stmt):
+        value = self.answers.pop(0)
+        return SimpleNamespace(
+            scalar_one_or_none=lambda: value,
+            scalars=lambda: SimpleNamespace(all=lambda: value),
+        )
+
+
+def test_ledger_explains_one_persons_balance() -> None:
+    jesus = SimpleNamespace(id=uuid.uuid4(), name="Jesús")
+    diego_id = uuid.uuid4()
+    luz = SimpleNamespace(**{**vars(_row("97850", TransactionType.debit, "bills", "48925")),
+                             "contact_id": jesus.id, "shares": []})
+    paid_back = SimpleNamespace(**{**vars(_row("20000", TransactionType.credit, "reimbursement")),
+                                   "contact_id": jesus.id, "shares": []})
+    # Split dinner: only Jesús's share counts for him.
+    split = SimpleNamespace(**{**vars(_row("90000", TransactionType.debit, "food", "60000")),
+                               "shares": [SimpleNamespace(contact_id=jesus.id, amount=Decimal("30000")),
+                                          SimpleNamespace(contact_id=diego_id, amount=Decimal("30000"))]})
+    app = FastAPI()
+    app.include_router(transactions.router)
+    app.dependency_overrides[deps.get_current_user] = lambda: SimpleNamespace(id=uuid.uuid4())
+    app.dependency_overrides[deps.get_db] = lambda: _OneSession(jesus, [luz, paid_back, split])
+    body = TestClient(app).get(f"/transactions/shared/{jesus.id}").json()
+
+    assert body["name"] == "Jesús"
+    assert [Decimal(e["effect"]) for e in body["entries"]] == [
+        Decimal("48925"), Decimal("-20000"), Decimal("30000"),
+    ]
+    assert Decimal(body["balance"]) == Decimal("58925")
+
+
+def test_ledger_of_someone_else_is_not_found() -> None:
+    app = FastAPI()
+    app.include_router(transactions.router)
+    app.dependency_overrides[deps.get_current_user] = lambda: SimpleNamespace(id=uuid.uuid4())
+    app.dependency_overrides[deps.get_db] = lambda: _OneSession(None)
+    assert TestClient(app).get(f"/transactions/shared/{uuid.uuid4()}").status_code == 404

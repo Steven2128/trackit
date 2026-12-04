@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { useNavigation } from "@react-navigation/native";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -35,12 +35,18 @@ import { useAuthStore } from "../store/auth";
 import { colors } from "../theme/colors";
 import { pageStyle, useIsWide } from "../theme/layout";
 import { UNCATEGORIZED, getCategory } from "../utils/categories";
-import { humanizeMonth } from "../utils/dates";
+import { currentMonthYYYYMM, humanizeMonth, shiftMonth } from "../utils/dates";
 
 const TOP_CATEGORIES = 5;
 
 export default function DashboardScreen() {
-  const { data, isLoading, isError, refetch, isRefetching } = useDashboard();
+  // Past months: the month's numbers; "today" cards (quincena, compartido,
+  // patrimonio, deudas) stay as they are now.
+  const [month, setMonth] = useState(currentMonthYYYYMM());
+  const isCurrent = month === currentMonthYYYYMM();
+  const { data, isLoading, isError, refetch, isRefetching } = useDashboard(
+    isCurrent ? undefined : month,
+  );
 
   if (isLoading) {
     return (
@@ -64,21 +70,35 @@ export default function DashboardScreen() {
     );
   }
 
-  return <DashboardContent data={data} refetch={refetch} isRefetching={isRefetching} />;
+  return (
+    <DashboardContent
+      data={data}
+      refetch={refetch}
+      isRefetching={isRefetching}
+      month={month}
+      onMonth={setMonth}
+    />
+  );
 }
 
 function DashboardContent({
   data,
   refetch,
   isRefetching,
+  month,
+  onMonth,
 }: {
   data: DashboardResponse;
   refetch: () => void;
   isRefetching: boolean;
+  month: string;
+  onMonth: (month: string) => void;
 }) {
   const { current_month, monthly_trend } = data;
+  const isCurrent = month === currentMonthYYYYMM();
+  const monthName = humanizeMonth(month).split(" ")[0].toLowerCase();
   const spent = Number(current_month.total_spent);
-  const { data: budgetStatus } = useBudgetStatus();
+  const { data: budgetStatus } = useBudgetStatus(isCurrent ? undefined : month);
   const { data: healthScore } = useHealthScore();
   const { data: unusual } = useUnusualSpending();
   const { data: goals } = useGoals();
@@ -112,8 +132,9 @@ function DashboardContent({
     <DashboardKpis
       data={data}
       netWorth={netWorth}
-      onSpent={() => tabNavigation.navigate("Transactions", undefined)}
-      onReceived={() => tabNavigation.navigate("Transactions", undefined)}
+      onSpent={() => tabNavigation.navigate("Transactions", { month })}
+      onReceived={() => tabNavigation.navigate("Transactions", { month })}
+      monthLabel={isCurrent ? undefined : monthName}
       onNetWorth={() => navigation.navigate("NetWorth")}
       onDebts={() => tabNavigation.navigate("DebtTracker")}
     />
@@ -148,7 +169,9 @@ function DashboardContent({
   const budget =
     budgetStatus && budgetStatus.items.length > 0 ? (
       <>
-        <Text style={styles.sectionLabel}>Presupuesto del mes</Text>
+        <Text style={styles.sectionLabel}>
+          {isCurrent ? "Presupuesto del mes" : `Presupuesto de ${monthName}`}
+        </Text>
         <BudgetOverview
           items={budgetStatus.items}
           onPress={() => tabNavigation.navigate("Budgets")}
@@ -162,7 +185,7 @@ function DashboardContent({
         <Text style={[styles.sectionLabel, styles.sectionLabelInline]}>Por categoría</Text>
         {sortedCategories.length > TOP_CATEGORIES ? (
           <Pressable
-            onPress={() => tabNavigation.navigate("Transactions", undefined)}
+            onPress={() => tabNavigation.navigate("Transactions", { month })}
             hitSlop={8}
           >
             <Text style={styles.link}>Ver las {sortedCategories.length}</Text>
@@ -170,7 +193,7 @@ function DashboardContent({
         ) : null}
       </View>
       {topCategories.length === 0 ? (
-        <Text style={styles.emptyCat}>Sin gastos este mes</Text>
+        <Text style={styles.emptyCat}>{isCurrent ? "Sin gastos este mes" : `Sin gastos en ${monthName}`}</Text>
       ) : (
         topCategories.map((c, i) => {
           const cat = getCategory(c.category);
@@ -181,7 +204,10 @@ function DashboardContent({
               key={`${c.category ?? "null"}-${i}`}
               style={({ pressed }) => [styles.catRow, pressed && styles.pressed]}
               onPress={() =>
-                tabNavigation.navigate("Transactions", { category: c.category ?? UNCATEGORIZED })
+                tabNavigation.navigate("Transactions", {
+                  category: c.category ?? UNCATEGORIZED,
+                  month,
+                })
               }
               accessibilityLabel={`Ver movimientos de ${cat.label}`}
             >
@@ -218,7 +244,7 @@ function DashboardContent({
   const recent = (
     <RecentMovements
       month={current_month.month}
-      onSeeAll={() => tabNavigation.navigate("Transactions", undefined)}
+      onSeeAll={() => tabNavigation.navigate("Transactions", { month })}
     />
   );
 
@@ -274,9 +300,38 @@ function DashboardContent({
           <Text style={styles.greetingName}>
             {firstName ? `Hola, ${firstName}` : "Hola"}
           </Text>
-          <Text style={styles.greetingSub}>
-            Así van tus finanzas en {humanizeMonth(current_month.month)}
-          </Text>
+          <View style={styles.monthRow}>
+            <Text style={styles.greetingSub}>Así van tus finanzas en</Text>
+            <View style={styles.monthSwitch}>
+              <Pressable
+                onPress={() => onMonth(shiftMonth(month, -1))}
+                hitSlop={8}
+                style={({ pressed }) => [styles.monthBtn, pressed && styles.pressed]}
+                accessibilityLabel="Mes anterior"
+              >
+                <Ionicons name="chevron-back" size={14} color={colors.textPrimary} />
+              </Pressable>
+              <Text style={styles.monthName}>{humanizeMonth(month)}</Text>
+              <Pressable
+                onPress={() => onMonth(shiftMonth(month, +1))}
+                hitSlop={8}
+                disabled={isCurrent}
+                style={({ pressed }) => [
+                  styles.monthBtn,
+                  pressed && styles.pressed,
+                  isCurrent && styles.monthBtnDisabled,
+                ]}
+                accessibilityLabel="Mes siguiente"
+              >
+                <Ionicons name="chevron-forward" size={14} color={colors.textPrimary} />
+              </Pressable>
+            </View>
+            {isCurrent ? null : (
+              <Pressable onPress={() => onMonth(currentMonthYYYYMM())} hitSlop={8}>
+                <Text style={styles.link}>Volver a este mes</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
         {/* Wide screens reach Perfil from the sidebar. */}
         {isWide ? null : (
@@ -361,7 +416,21 @@ const styles = StyleSheet.create({
   },
   greetingBody: { flex: 1 },
   greetingName: { color: colors.textPrimary, fontSize: 24, fontWeight: "700" },
-  greetingSub: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
+  greetingSub: { color: colors.textSecondary, fontSize: 13 },
+  monthRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 4 },
+  monthSwitch: { flexDirection: "row", alignItems: "center", gap: 6 },
+  monthBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  monthBtnDisabled: { opacity: 0.35 },
+  monthName: { color: colors.textPrimary, fontSize: 13, fontWeight: "700", minWidth: 104, textAlign: "center" },
   quickBtn: {
     marginBottom: 4,
     flexDirection: "row",

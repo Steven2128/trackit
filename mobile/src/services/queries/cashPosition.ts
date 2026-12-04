@@ -48,6 +48,9 @@ export type CashPosition = {
   spendable_now: string;
   windows: PositionWindow[];
   deficit: { window_start: string; amount: string; obligations: string[] } | null;
+  // Still to pay this month after the horizon (rent on the 24th): listed
+  // until paid, not counted in free.
+  later?: PositionLine[];
   missing: string[];
   estimated: string[];
   late_incomes: string[];

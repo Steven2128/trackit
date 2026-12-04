@@ -47,6 +47,8 @@ export type TransactionFilters = {
   category?: string | null;
   type?: TransactionType | null;
   debtId?: string | null;
+  // Movements that name this person (as contact or in a split).
+  contactId?: string | null;
   limit?: number;
 };
 
@@ -64,6 +66,7 @@ export function useTransactions(filters: TransactionFilters) {
       if (filters.debtId) params.debt_id = filters.debtId;
       if (filters.category) params.category = filters.category;
       if (filters.type) params.type = filters.type;
+      if (filters.contactId) params.contact_id = filters.contactId;
       const res = await api.get<TransactionListResponse>("/transactions", { params });
       return res.data;
     },
@@ -85,6 +88,24 @@ export function useSharedSummary() {
   return useQuery({
     queryKey: ["transactions", "shared"],
     queryFn: async () => (await api.get<SharedSummary>("/transactions/shared")).data,
+  });
+}
+
+export type ContactLedger = {
+  contact_id: string;
+  name: string;
+  balance: string; // > 0 they owe the user
+  // Newest first; effect = what each movement adds to "they owe you".
+  entries: { transaction: TransactionOut; effect: string }[];
+};
+
+/** Every movement behind one person's balance. */
+export function useContactLedger(contactId: string | null) {
+  return useQuery({
+    queryKey: ["transactions", "shared", contactId],
+    enabled: contactId !== null,
+    queryFn: async () =>
+      (await api.get<ContactLedger>(`/transactions/shared/${contactId}`)).data,
   });
 }
 

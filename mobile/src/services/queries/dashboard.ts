@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "../api";
 
@@ -37,12 +37,17 @@ export type DashboardResponse = {
 
 export const dashboardQueryKey = ["dashboard"] as const;
 
-export function useDashboard() {
+/** ``month`` (YYYY-MM) = a past month; omitted = the current one. */
+export function useDashboard(month?: string) {
   return useQuery({
-    queryKey: dashboardQueryKey,
+    queryKey: [...dashboardQueryKey, month ?? "current"],
     queryFn: async () => {
-      const res = await api.get<DashboardResponse>("/dashboard");
+      const res = await api.get<DashboardResponse>("/dashboard", {
+        params: month ? { month } : undefined,
+      });
       return res.data;
     },
+    // Switching months keeps the last one on screen instead of a spinner.
+    placeholderData: keepPreviousData,
   });
 }

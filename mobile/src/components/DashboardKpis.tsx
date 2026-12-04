@@ -15,6 +15,8 @@ type Props = {
   onReceived: () => void;
   onNetWorth: () => void;
   onDebts: () => void;
+  /** Label of a past month being looked at ("noviembre"); omitted = this month. */
+  monthLabel?: string;
 };
 
 /** The month at a glance: spent (vs last month), received, net worth, debt.
@@ -26,6 +28,7 @@ export default function DashboardKpis({
   onReceived,
   onNetWorth,
   onDebts,
+  monthLabel,
 }: Props) {
   const isWide = useIsWide();
   const { current_month, debts, monthly_trend } = data;
@@ -38,7 +41,7 @@ export default function DashboardKpis({
   return (
     <View style={[styles.grid, isWide && styles.gridWide]}>
       <Tile
-        label="Gastado este mes"
+        label={monthLabel ? `Gastado en ${monthLabel}` : "Gastado este mes"}
         icon="arrow-up-circle-outline"
         onPress={onSpent}
         value={<MoneyText value={spent} size="lg" />}
@@ -53,7 +56,7 @@ export default function DashboardKpis({
         }
       />
       <Tile
-        label="Recibido este mes"
+        label={monthLabel ? `Recibido en ${monthLabel}` : "Recibido este mes"}
         icon="arrow-down-circle-outline"
         onPress={onReceived}
         value={<MoneyText value={received} size="lg" positive={received > 0} />}

@@ -166,6 +166,9 @@ class CashPositionResponse(BaseModel):
     spendable_now: Decimal
     windows: list[PositionWindowOut]
     deficit: PositionDeficitOut | None
+    # Still to pay this month after horizon_end (the rent on the 24th when
+    # the horizon stops on the 20th): listed until paid, not in the sums.
+    later: list[PositionLineOut] = []
     missing: list[str]
     estimated: list[str]
     late_incomes: list[str]

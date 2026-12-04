@@ -31,7 +31,9 @@ import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH, useIsWide } from "../theme/layout";
 export type AppTabParamList = {
   Dashboard: undefined;
   // category preselects the filter chip (used by Dashboard's category rows).
-  Transactions: { category?: string | null } | undefined;
+  Transactions:
+    | { category?: string | null; contact?: string | null; month?: string | null }
+    | undefined;
   Budgets: undefined;
   Subscriptions: undefined;
   DebtTracker: undefined;

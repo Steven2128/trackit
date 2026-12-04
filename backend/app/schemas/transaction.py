@@ -117,6 +117,21 @@ class ContactBalance(BaseModel):
     balance: Decimal
 
 
+class ContactLedgerEntry(BaseModel):
+    transaction: TransactionOut
+    # What this movement adds to "they owe the user" (negative = the user owes).
+    effect: Decimal
+
+
+class ContactLedger(BaseModel):
+    """Every movement behind one person's balance (GET /transactions/shared/{id})."""
+
+    contact_id: uuid.UUID
+    name: str
+    balance: Decimal
+    entries: list[ContactLedgerEntry]
+
+
 class SharedSummary(BaseModel):
     """Running balance of shared expenses: what others' parts added up to,
     what they paid back (reimbursement credits) and what's still owed."""

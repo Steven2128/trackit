@@ -31,6 +31,8 @@ from app.schemas.account import CashExpenseIn
 from app.schemas.transaction import (
     CategorySummaryItem,
     ContactBalance,
+    ContactLedger,
+    ContactLedgerEntry,
     ManualMovementIn,
     SharedSummary,
     TransactionListResponse,
@@ -81,6 +83,7 @@ async def list_transactions(
     category: str | None = Query(default=None),
     type: TransactionType | None = Query(default=None),
     debt_id: uuid.UUID | None = Query(default=None),
+    contact_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> TransactionListResponse:
@@ -94,6 +97,8 @@ async def list_transactions(
         filters.append(Transaction.transaction_type == type)
     if debt_id is not None:
         filters.append(Transaction.debt_id == debt_id)
+    if contact_id is not None:
+        filters.append(_names_contact(contact_id))
 
     total_result = await db.execute(
         select(func.count()).select_from(Transaction).where(*filters)
@@ -171,6 +176,53 @@ async def shared_summary(current_user: CurrentUser, db: DbSession) -> SharedSumm
         pending=max(covered - reimbursed, Decimal("0")),
         people=people,
         items=[TransactionOut.model_validate(t) for t in rows.scalars().all()],
+    )
+
+
+@router.get("/shared/{contact_id}", response_model=ContactLedger)
+async def contact_ledger(
+    contact_id: uuid.UUID, current_user: CurrentUser, db: DbSession
+) -> ContactLedger:
+    """Why the balance with one person is what it is: every movement that
+    names them, newest first, with what each one adds to "they owe you"
+    (same rule as the balance, services/contact_balance.py)."""
+    contact = (
+        await db.execute(
+            select(Contact).where(Contact.id == contact_id, Contact.user_id == current_user.id)
+        )
+    ).scalar_one_or_none()
+    if contact is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="contact_not_found")
+    rows = (
+        (
+            await db.execute(
+                select(Transaction)
+                .where(Transaction.user_id == current_user.id, _names_contact(contact_id))
+                .order_by(Transaction.occurred_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    entries = []
+    for row in rows:
+        effect = sum(
+            (e for cid, e in balance_effects(row, row.contact_id) if cid == contact_id),
+            Decimal("0"),
+        )
+        entries.append(ContactLedgerEntry(transaction=TransactionOut.model_validate(row), effect=effect))
+    return ContactLedger(
+        contact_id=contact.id,
+        name=contact.name,
+        balance=sum((e.effect for e in entries), Decimal("0")),
+        entries=entries,
+    )
+
+
+def _names_contact(contact_id: uuid.UUID) -> ColumnElement[bool]:
+    """Movements that name a person: as the row's contact or in a split."""
+    return (Transaction.contact_id == contact_id) | Transaction.shares.any(
+        TransactionShare.contact_id == contact_id
     )
 
 

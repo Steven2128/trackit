@@ -19,6 +19,7 @@ import MoneyText from "../components/MoneyText";
 import TransactionRow from "../components/TransactionRow";
 import type { AppTabParamList } from "../navigation/AppStack";
 import { useBudgetStatus } from "../services/queries/budgets";
+import { useContacts } from "../services/queries/contacts";
 import {
   useTransactions,
   type TransactionOut,
@@ -53,6 +54,9 @@ const FILTERABLE = CATEGORIES.filter(
 export default function TransactionsScreen() {
   const [month, setMonth] = useState<string>(currentMonthYYYYMM());
   const [category, setCategory] = useState<string | null>(null);
+  // Movements that name a person (as contact or in a split).
+  const [contactId, setContactId] = useState<string | null>(null);
+  const { data: contacts } = useContacts();
   // Client-side debit/credit filter — the query already holds the whole
   // month, and keeping it local means the summary tiles stay complete.
   const [typeFilter, setTypeFilter] = useState<"debit" | "credit" | null>(null);
@@ -71,9 +75,16 @@ export default function TransactionsScreen() {
       // Older links sent "null" for the uncategorized row.
       setCategory(param === "null" ? UNCATEGORIZED : param);
     }
+    // The shared card's "Ver en Movimientos" sends a person.
+    if (route.params && "contact" in route.params) {
+      setContactId(route.params.contact ?? null);
+      if (route.params.contact) setShowFilters(true);
+    }
+    // The dashboard of a past month sends that month.
+    if (route.params?.month) setMonth(route.params.month);
   }, [route.params]);
 
-  const query = useTransactions({ month, category, limit: 200 });
+  const query = useTransactions({ month, category, contactId, limit: 200 });
   const items = query.data?.items ?? [];
   // Search is client-side too: the month is already loaded, and it matches
   // what the user sees (merchant, note, category label, amount).
@@ -93,7 +104,7 @@ export default function TransactionsScreen() {
     );
     return haystack.includes(needle.replace(/[.$\s]/g, "")) || haystack.includes(needle);
   });
-  const activeFilters = (category ? 1 : 0) + (typeFilter ? 1 : 0);
+  const activeFilters = (category ? 1 : 0) + (typeFilter ? 1 : 0) + (contactId ? 1 : 0);
   const filtersLit = showFilters || activeFilters > 0;
   const { data: budgetStatus } = useBudgetStatus();
   const customKeys = useMemo(
@@ -330,11 +341,28 @@ export default function TransactionsScreen() {
                 />
               ))}
             </View>
+            {contacts && contacts.length > 0 ? (
+              <>
+                <Text style={styles.filterGroupLabel}>Persona</Text>
+                <View style={styles.chipsWrap}>
+                  <Chip label="Todas" active={contactId === null} onPress={() => setContactId(null)} />
+                  {contacts.map((c) => (
+                    <Chip
+                      key={c.id}
+                      label={c.name}
+                      active={contactId === c.id}
+                      onPress={() => setContactId(c.id)}
+                    />
+                  ))}
+                </View>
+              </>
+            ) : null}
             {activeFilters > 0 ? (
               <Pressable
                 onPress={() => {
                   setCategory(null);
                   setTypeFilter(null);
+                  setContactId(null);
                 }}
                 style={({ pressed }) => [styles.clearFilters, pressed && styles.pressed]}
               >
@@ -366,6 +394,8 @@ export default function TransactionsScreen() {
                 ? "No hay gastos con estos filtros en el período."
                 : typeFilter === "credit"
                   ? "No hay ingresos con estos filtros en el período."
+                  : contactId
+                    ? "No hay movimientos con esta persona en el período."
                   : category
                     ? "No hay transacciones de esta categoría en el período."
                     : "No hay transacciones en este período."}

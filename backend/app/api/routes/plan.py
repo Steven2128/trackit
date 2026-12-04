@@ -42,7 +42,7 @@ from app.schemas.plan import (
     UpcomingPaymentOut,
 )
 from app.services.cash_flow import IncomeLike, PaymentLike, compute_cash_flow
-from app.services.cash_position import compute_position
+from app.services.cash_position import AmountStatus, compute_position
 from app.services.cash_position_sources import (
     STATEMENT_WINDOW_DAYS,
     CardPurchase,
@@ -53,6 +53,7 @@ from app.services.cash_position_sources import (
     default_horizon,
     held_by_line,
     is_due_month,
+    later_obligations,
 )
 from app.services.net_worth import keep_cash_reconciled, net_worth
 from app.services.partner_money import hold_name
@@ -358,8 +359,48 @@ async def cash_position(
         card_purchases=card_purchases,
     )
     pos = compute_position(inputs)
+    later = later_obligations(
+        today=today,
+        horizon_end=horizon_end,
+        planned_payments=payments,
+        debts=debts,
+        debt_payments=debt_payments,
+        records=records,
+        card_purchases=card_purchases,
+    )
     shared_pct = {f"planned:{p.id}": p.shared_pct for p in payments if p.shared_pct}
-    held = held_by_line(fund_holds, [o.ref for w in pos.windows for o in w.obligations])
+    held = held_by_line(
+        fund_holds,
+        [o.ref for w in pos.windows for o in w.obligations] + [o.ref for o in later],
+    )
+
+    def line_out(name, amount, estimated, due, total, ref) -> PositionLineOut:
+        return PositionLineOut(
+            name=name,
+            amount=amount,
+            estimated=estimated,
+            due=due,
+            total=total,
+            ref=ref,
+            shared_pct=shared_pct.get(":".join((ref or "").split(":")[:2])),
+            held=held.get(ref) if ref else None,
+        )
+
+    later_lines = []
+    for o in later:
+        owed = o.amount if o.amount is not None else o.upper_bound
+        if owed is None:
+            continue
+        later_lines.append(
+            line_out(
+                o.name,
+                max(owed - o.paid, Decimal("0")),
+                o.amount is None or o.status is not AmountStatus.confirmed,
+                o.due,
+                owed,
+                o.ref,
+            )
+        )
     notes: list[str] = []
     if not snap.accounts:
         notes.insert(0, "No hay cuentas cargadas en Patrimonio: el saldo es 0.")
@@ -384,16 +425,7 @@ async def cash_position(
                 income=w.income,
                 income_names=w.income_names,
                 obligations=[
-                    PositionLineOut(
-                        name=o.name,
-                        amount=o.amount,
-                        estimated=o.estimated,
-                        due=o.due,
-                        total=o.total,
-                        ref=o.ref,
-                        shared_pct=shared_pct.get(":".join((o.ref or "").split(":")[:2])),
-                        held=held.get(o.ref) if o.ref else None,
-                    )
+                    line_out(o.name, o.amount, o.estimated, o.due, o.total, o.ref)
                     for o in w.obligations
                 ],
                 essentials=w.essentials,
@@ -410,6 +442,7 @@ async def cash_position(
             if pos.deficit
             else None
         ),
+        later=later_lines,
         missing=pos.missing,
         estimated=pos.estimated,
         late_incomes=pos.late_incomes,

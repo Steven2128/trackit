@@ -1,10 +1,17 @@
+import { Ionicons } from "@expo/vector-icons";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import type { AppTabParamList } from "../navigation/AppStack";
+
 import { useSharedSummary, type TransactionOut } from "../services/queries/transactions";
+import { usePrivacy } from "../store/privacy";
 import { colors } from "../theme/colors";
 import { daysAgo, formatShortDay } from "../utils/dates";
 import CategoryPickerSheet from "./CategoryPickerSheet";
+import ContactLedgerSheet from "./ContactLedgerSheet";
 import MoneyText from "./MoneyText";
 import PersonMovementSheet, { type PersonMovementPreset } from "./PersonMovementSheet";
 import TransactionRow from "./TransactionRow";
@@ -20,6 +27,10 @@ export default function SharedExpensesCard() {
   const [editing, setEditing] = useState<TransactionOut | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [preset, setPreset] = useState<PersonMovementPreset | null>(null);
+  const [ledgerOf, setLedgerOf] = useState<string | null>(null);
+  const hidden = usePrivacy((s) => s.sharedHidden);
+  const toggleHidden = usePrivacy((s) => s.toggleShared);
+  const navigation = useNavigation<BottomTabNavigationProp<AppTabParamList>>();
 
   const people = data?.people ?? [];
   const legacyPending = Number(data?.pending ?? 0);
@@ -47,7 +58,21 @@ export default function SharedExpensesCard() {
   return (
     <View>
       <View style={styles.header}>
-        <Text style={styles.label}>Compartido</Text>
+        <View style={styles.headerLeft}>
+          <Text style={styles.label}>Compartido</Text>
+          <Pressable
+            onPress={toggleHidden}
+            hitSlop={8}
+            accessibilityLabel={hidden ? "Mostrar montos" : "Ocultar montos"}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Ionicons
+              name={hidden ? "eye-off-outline" : "eye-outline"}
+              size={15}
+              color={colors.textSecondary}
+            />
+          </Pressable>
+        </View>
         <Pressable
           onPress={() => setPreset({ kind: "received", contactId: selected })}
           hitSlop={8}
@@ -77,12 +102,19 @@ export default function SharedExpensesCard() {
                       size="md"
                       positive={balance > 0}
                       negative={balance < 0}
+                      masked={hidden}
                     />
                   </Text>
                 )}
               </Pressable>
               {isSel ? (
                 <View style={styles.actions}>
+                  <Pressable
+                    style={[styles.actionBtn, styles.actionGhost]}
+                    onPress={() => setLedgerOf(p.contact_id)}
+                  >
+                    <Text style={[styles.actionText, styles.actionGhostText]}>¿Por qué este saldo?</Text>
+                  </Pressable>
                   {balance !== 0 ? (
                     <Pressable style={styles.actionBtn} onPress={() => settle(balance, p.contact_id)}>
                       <Text style={styles.actionText}>
@@ -112,7 +144,7 @@ export default function SharedExpensesCard() {
             <Text style={styles.personName}>Sin persona asignada</Text>
             {legacyPending > 0 ? (
               <Text style={styles.balanceText}>
-                te deben <MoneyText value={legacyPending} size="md" positive />
+                te deben <MoneyText value={legacyPending} size="md" positive masked={hidden} />
               </Text>
             ) : (
               <Text style={styles.even}>Están al día</Text>
@@ -122,7 +154,7 @@ export default function SharedExpensesCard() {
         <Text style={styles.hint}>
           {people.length === 0
             ? "Tocá + Registrar para agregar a alguien (Jesús, un amigo) y llevar la cuenta con cada uno."
-            : "Tocá a una persona para ver sus movimientos y saldar. Para asignar un movimiento, abrilo y elegí la persona."}
+            : "Tocá a una persona para ver sus movimientos, por qué te debe lo que te debe y saldar. Para asignar un movimiento, abrilo y elegí la persona."}
         </Text>
       </View>
 
@@ -136,6 +168,7 @@ export default function SharedExpensesCard() {
             whenLabel={whenLabel(t.occurred_at)}
             note={t.note}
             sharedAmount={t.shared_amount}
+            masked={hidden}
           />
         </Pressable>
       ))}
@@ -151,6 +184,15 @@ export default function SharedExpensesCard() {
         onClose={() => setEditing(null)}
       />
       <PersonMovementSheet preset={preset} onClose={() => setPreset(null)} />
+      <ContactLedgerSheet
+        contactId={ledgerOf}
+        masked={hidden}
+        onClose={() => setLedgerOf(null)}
+        onSeeAll={(contact) => {
+          setLedgerOf(null);
+          navigation.navigate("Transactions", { contact });
+        }}
+      />
     </View>
   );
 }
@@ -170,6 +212,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginBottom: 8,
   },
+  headerLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
   label: {
     color: colors.textSecondary,
     fontSize: 11,

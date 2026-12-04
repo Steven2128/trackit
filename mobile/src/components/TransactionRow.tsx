@@ -21,6 +21,8 @@ type Props = {
   showChevron?: boolean;
   /** Full-page lists: bigger type and a category-colored accent edge. */
   prominent?: boolean;
+  /** Hide the amounts (privacy eye); hover/hold reveals them. */
+  masked?: boolean;
 };
 
 function formatTime(iso: string): string {
@@ -41,6 +43,7 @@ export default function TransactionRow({
   sharedAmount,
   showChevron = false,
   prominent = false,
+  masked = false,
 }: Props) {
   const cat = getCategory(category, type);
   const isIncome = type === "credit";
@@ -70,7 +73,17 @@ export default function TransactionRow({
         </View>
         {sharedAmount ? (
           <Text style={styles.shared} numberOfLines={1}>
-            Compartido · tu parte {formatCOP(Number(amount) - Number(sharedAmount))}
+            Compartido · tu parte{" "}
+            {masked ? (
+              <MoneyText
+                value={Number(amount) - Number(sharedAmount)}
+                size="sm"
+                masked
+                style={styles.sharedMoney}
+              />
+            ) : (
+              formatCOP(Number(amount) - Number(sharedAmount))
+            )}
           </Text>
         ) : null}
         {note ? (
@@ -83,6 +96,7 @@ export default function TransactionRow({
           for alerts and debt so every purchase doesn't read as a warning. */}
       <MoneyText value={amount} signed={isIncome} positive={isIncome}
         size={prominent ? "lg" : "md"}
+        masked={masked}
       />
       {showChevron ? (
         <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
@@ -123,4 +137,5 @@ const styles = StyleSheet.create({
   time: { color: colors.textSecondary, fontSize: 11, fontVariant: ["tabular-nums"] },
   note: { color: colors.textSecondary, fontSize: 12, fontStyle: "italic" },
   shared: { color: colors.primary, fontSize: 12, fontWeight: "500" },
+  sharedMoney: { fontWeight: "500" },
 });

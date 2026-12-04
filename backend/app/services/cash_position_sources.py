@@ -385,6 +385,37 @@ def debt_obligations(
     return out
 
 
+def month_end(day: date) -> date:
+    return day.replace(day=calendar.monthrange(day.year, day.month)[1])
+
+
+def later_obligations(
+    *,
+    today: date,
+    horizon_end: date,
+    planned_payments: Sequence[PlannedPaymentLike],
+    debts: Sequence[DebtLike],
+    debt_payments: Sequence[DebtPayment],
+    records: Sequence[PaymentRecord] = (),
+    card_purchases: Sequence[CardPurchase] = (),
+) -> list[Obligation]:
+    """What's still to pay this month after the horizon (December's rent on
+    the 24th when the horizon stops on the 20th). Shown so nothing pending
+    disappears until it's paid, never counted in ``free``: the payday that
+    precedes it covers it."""
+    end = month_end(today)
+    if end <= horizon_end:
+        return []
+    found = [
+        *planned_obligations(planned_payments, today, end, records),
+        *debt_obligations(debts, debt_payments, today, end, records, card_purchases),
+    ]
+    return sorted(
+        (o for o in found if o.due is not None and o.due > horizon_end),
+        key=lambda o: o.due,
+    )
+
+
 def holds(rows: Sequence[FundHoldLike]) -> tuple[Hold, ...]:
     return tuple(Hold(r.name, r.amount) for r in rows)
 

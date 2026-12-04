@@ -54,6 +54,7 @@ export default function FortnightCard() {
         ),
       )}
       <QuietWindows windows={data.windows.slice(1).filter((w) => w.obligations.length === 0)} />
+      <LaterBlock lines={data.later ?? []} onPay={setPaying} />
       <Warnings data={data} />
       <PayObligationSheet line={paying} onClose={() => setPaying(null)} />
     </View>
@@ -107,7 +108,8 @@ function Header({ data }: { data: CashPosition }) {
 }
 
 function Progress({ data }: { data: CashPosition }) {
-  const lines = data.windows.flatMap((w) => w.obligations);
+  // What's due later this month counts too: it stays until it's paid.
+  const lines = [...data.windows.flatMap((w) => w.obligations), ...(data.later ?? [])];
   if (lines.length === 0) return null;
   // Money kept for a payment leaves with it, so it's part of what's left.
   const held = lines.reduce((s, l) => s + Number(l.held ?? 0), 0);
@@ -226,6 +228,23 @@ function LineRow({ line, onPay }: { line: PositionLine; onPay: (l: PositionLine)
           <Text style={styles.payText}>{done ? "Ver" : "Pagar"}</Text>
         </Pressable>
       ) : null}
+    </View>
+  );
+}
+
+/** Due later this month, past the horizon (the rent on the 24th): shown so
+ *  nothing pending disappears until it's paid; not part of "libre". */
+function LaterBlock({ lines, onPay }: { lines: PositionLine[]; onPay: (l: PositionLine) => void }) {
+  if (lines.length === 0) return null;
+  return (
+    <View style={styles.window}>
+      <View style={styles.windowHeader}>
+        <Text style={styles.windowTitle}>Más adelante este mes</Text>
+      </View>
+      {lines.map((line, i) => (
+        <LineRow key={(line.ref ?? line.name) + i} line={line} onPay={onPay} />
+      ))}
+      <Text style={styles.muted}>Se paga con la nómina anterior; no se descuenta de lo libre todavía.</Text>
     </View>
   );
 }

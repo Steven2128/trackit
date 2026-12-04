@@ -16,7 +16,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,8 +41,16 @@ _EXCLUDED_FROM_RECEIVED = ("transfer", "debt_payment", "reimbursement")
 
 
 @router.get("", response_model=DashboardResponse)
-async def get_dashboard(current_user: CurrentUser, db: DbSession) -> DashboardResponse:
+async def get_dashboard(
+    current_user: CurrentUser,
+    db: DbSession,
+    month: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+) -> DashboardResponse:
+    """``month`` (YYYY-MM) looks at a past month: its snapshot and the six
+    months ending there. Debts are always today's."""
     current_month = current_month_local()
+    if month is not None and month < current_month:
+        current_month = month
     trend_months = _six_months(current_month)
     trend_start, _ = month_bounds(trend_months[0])
 
