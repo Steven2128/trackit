@@ -28,6 +28,8 @@ export default function SharedExpensesCard() {
   const [selected, setSelected] = useState<string | null>(null);
   const [preset, setPreset] = useState<PersonMovementPreset | null>(null);
   const [ledgerOf, setLedgerOf] = useState<string | null>(null);
+  // People with nothing pending fold under "Al día" until asked for.
+  const [showEven, setShowEven] = useState(false);
   const hidden = usePrivacy((s) => s.sharedHidden);
   const toggleHidden = usePrivacy((s) => s.toggleShared);
   const navigation = useNavigation<BottomTabNavigationProp<AppTabParamList>>();
@@ -46,6 +48,70 @@ export default function SharedExpensesCard() {
       )
     : data.items;
   const items = expanded ? filtered : filtered.slice(0, COLLAPSED);
+
+  const owing = people.filter((p) => Number(p.balance) !== 0);
+  const even = people.filter((p) => Number(p.balance) === 0);
+  const evenCount = even.length + (hasLegacy && legacyPending <= 0 ? 1 : 0);
+  // A selected person stays visible even when settled.
+  const evenOpen = showEven || even.some((p) => p.contact_id === selected);
+
+  function renderPerson(p: (typeof people)[number]) {
+    const balance = Number(p.balance);
+    const isSel = selected === p.contact_id;
+    return (
+      <View key={p.contact_id}>
+        <Pressable
+          style={({ pressed }) => [styles.person, isSel && styles.personSel, pressed && styles.pressed]}
+          onPress={() => setSelected(isSel ? null : p.contact_id)}
+        >
+          <Text style={styles.personName}>{p.name}</Text>
+          {balance === 0 ? (
+            <Text style={styles.even}>Están al día</Text>
+          ) : (
+            <Text style={styles.balanceText}>
+              {balance > 0 ? "te debe " : "le debés "}
+              <MoneyText
+                value={Math.abs(balance)}
+                size="md"
+                positive={balance > 0}
+                negative={balance < 0}
+                masked={hidden}
+              />
+            </Text>
+          )}
+        </Pressable>
+        {isSel ? (
+          <View style={styles.actions}>
+            <Pressable
+              style={[styles.actionBtn, styles.actionGhost]}
+              onPress={() => setLedgerOf(p.contact_id)}
+            >
+              <Text style={[styles.actionText, styles.actionGhostText]}>¿Por qué este saldo?</Text>
+            </Pressable>
+            {balance !== 0 ? (
+              <Pressable style={styles.actionBtn} onPress={() => settle(balance, p.contact_id)}>
+                <Text style={styles.actionText}>
+                  {balance > 0 ? "Me pagó todo" : "Le pagué todo"}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              style={[styles.actionBtn, styles.actionGhost]}
+              onPress={() => setPreset({ kind: "theyPaid", contactId: p.contact_id })}
+            >
+              <Text style={[styles.actionText, styles.actionGhostText]}>Pagó un gasto</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.actionBtn, styles.actionGhost]}
+              onPress={() => setPreset({ kind: "received", contactId: p.contact_id })}
+            >
+              <Text style={[styles.actionText, styles.actionGhostText]}>Otro movimiento</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   function settle(balance: number, contactId: string) {
     setPreset(
@@ -82,64 +148,30 @@ export default function SharedExpensesCard() {
       </View>
 
       <View style={styles.summary}>
-        {people.map((p) => {
-          const balance = Number(p.balance);
-          const isSel = selected === p.contact_id;
-          return (
-            <View key={p.contact_id}>
-              <Pressable
-                style={({ pressed }) => [styles.person, isSel && styles.personSel, pressed && styles.pressed]}
-                onPress={() => setSelected(isSel ? null : p.contact_id)}
-              >
-                <Text style={styles.personName}>{p.name}</Text>
-                {balance === 0 ? (
-                  <Text style={styles.even}>Están al día</Text>
-                ) : (
-                  <Text style={styles.balanceText}>
-                    {balance > 0 ? "te debe " : "le debés "}
-                    <MoneyText
-                      value={Math.abs(balance)}
-                      size="md"
-                      positive={balance > 0}
-                      negative={balance < 0}
-                      masked={hidden}
-                    />
-                  </Text>
-                )}
-              </Pressable>
-              {isSel ? (
-                <View style={styles.actions}>
-                  <Pressable
-                    style={[styles.actionBtn, styles.actionGhost]}
-                    onPress={() => setLedgerOf(p.contact_id)}
-                  >
-                    <Text style={[styles.actionText, styles.actionGhostText]}>¿Por qué este saldo?</Text>
-                  </Pressable>
-                  {balance !== 0 ? (
-                    <Pressable style={styles.actionBtn} onPress={() => settle(balance, p.contact_id)}>
-                      <Text style={styles.actionText}>
-                        {balance > 0 ? "Me pagó todo" : "Le pagué todo"}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                  <Pressable
-                    style={[styles.actionBtn, styles.actionGhost]}
-                    onPress={() => setPreset({ kind: "theyPaid", contactId: p.contact_id })}
-                  >
-                    <Text style={[styles.actionText, styles.actionGhostText]}>Pagó un gasto</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.actionBtn, styles.actionGhost]}
-                    onPress={() => setPreset({ kind: "received", contactId: p.contact_id })}
-                  >
-                    <Text style={[styles.actionText, styles.actionGhostText]}>Otro movimiento</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-          );
-        })}
-        {hasLegacy ? (
+        {owing.map(renderPerson)}
+        {evenCount > 0 ? (
+          <Pressable
+            onPress={() => {
+              if (!evenOpen) return setShowEven(true);
+              setShowEven(false);
+              if (even.some((p) => p.contact_id === selected)) setSelected(null);
+            }}
+            hitSlop={6}
+            style={({ pressed }) => [styles.evenToggle, pressed && styles.pressed]}
+            accessibilityLabel={evenOpen ? "Ocultar los que están al día" : "Ver los que están al día"}
+          >
+            <Text style={styles.evenToggleText}>
+              {owing.length === 0 ? "Todos al día" : "Al día"} ({evenCount})
+            </Text>
+            <Ionicons
+              name={evenOpen ? "chevron-up" : "chevron-down"}
+              size={14}
+              color={colors.textSecondary}
+            />
+          </Pressable>
+        ) : null}
+        {evenOpen ? even.map(renderPerson) : null}
+        {hasLegacy && (legacyPending > 0 || evenOpen) ? (
           <View style={styles.person}>
             <Text style={styles.personName}>Sin persona asignada</Text>
             {legacyPending > 0 ? (
@@ -244,6 +276,14 @@ const styles = StyleSheet.create({
   personName: { color: colors.textPrimary, fontSize: 14, fontWeight: "600", flexShrink: 1 },
   balanceText: { color: colors.textSecondary, fontSize: 13 },
   even: { color: colors.textSecondary, fontSize: 13 },
+  evenToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+  },
+  evenToggleText: { color: colors.textSecondary, fontSize: 13, fontWeight: "600" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 6, paddingBottom: 8 },
   actionBtn: {
     backgroundColor: colors.primary,
