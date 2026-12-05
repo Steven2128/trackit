@@ -2,10 +2,12 @@
 
 The brother transfers his part of the rent around the 5th; the rent is paid
 later, in cash. A planned payment with ``partner_amount`` says how much to
-expect. When a bank deposit of exactly that amount shows up, it stops being
-income (category "reimbursement") and becomes a fund hold linked to the
-payment: kept apart, shown with the payment in the fortnight, and used up
-when the payment is paid (routes/plan.py).
+expect. A bank deposit of at least that amount in the first days of the
+month (he sometimes rounds up: 551.000) stops being income (category
+"reimbursement") and becomes a fund hold for the whole deposit, linked to
+the payment: kept apart, shown with the payment in the fortnight, and used
+up when the payment is paid (routes/plan.py). Deposits of 1.5x or more are
+left alone: payroll and the bonus land in those same days.
 
 One hold per payment at a time: a deposit that arrives while the previous
 one is still held waits, uncategorized, until that one is used.
@@ -15,10 +17,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.time_utils import user_tz
 from app.models.fund_hold import FundHold
 from app.models.planned_payment import PlannedPayment
 from app.models.transaction import Transaction, TransactionType
@@ -27,6 +32,19 @@ REIMBURSEMENT = "reimbursement"
 # Deposits older than this are history, not this cycle's part.
 LOOKBACK = timedelta(days=45)
 _BANK_SOURCES = ("davivienda", "nequi")
+# His part arrives in the first days of the month (local time).
+LAST_DAY = 10
+# Up to this multiple of the expected part; payroll (~2x) is never his.
+MAX_FACTOR = Decimal("1.5")
+
+
+def pick_deposit(candidates: Sequence[Transaction]) -> Transaction | None:
+    """The oldest candidate that landed on day 1..LAST_DAY, local time."""
+    tz = user_tz()
+    for t in candidates:
+        if t.occurred_at.astimezone(tz).day <= LAST_DAY:
+            return t
+    return None
 
 
 def hold_name(payment_name: str) -> str:
@@ -61,26 +79,27 @@ async def hold_partner_money(
         ).first()
         if held is not None:
             continue
-        deposit = (
+        candidates = (
             (
                 await db.execute(
                     select(Transaction)
                     .where(
                         Transaction.user_id == user_id,
                         Transaction.transaction_type == TransactionType.credit,
-                        Transaction.amount == p.partner_amount,
+                        Transaction.amount >= p.partner_amount,
+                        Transaction.amount < p.partner_amount * MAX_FACTOR,
                         Transaction.category.is_(None),
                         Transaction.transfer_pair_id.is_(None),
                         Transaction.source.in_(_BANK_SOURCES),
                         Transaction.occurred_at >= now - LOOKBACK,
                     )
                     .order_by(Transaction.occurred_at)
-                    .limit(1)
                 )
             )
             .scalars()
-            .first()
+            .all()
         )
+        deposit = pick_deposit(candidates)
         if deposit is None:
             continue
         deposit.category = REIMBURSEMENT
@@ -90,7 +109,7 @@ async def hold_partner_money(
             FundHold(
                 user_id=user_id,
                 name=hold_name(p.name),
-                amount=p.partner_amount,
+                amount=deposit.amount,
                 planned_payment_id=p.id,
             )
         )
