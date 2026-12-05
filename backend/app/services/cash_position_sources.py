@@ -218,12 +218,26 @@ def is_due_month(p: object, year: int, month: int) -> bool:
     return ((year * 12 + month) - (ay * 12 + am)) % every == 0
 
 
+def _previous_month_start(today: date) -> date:
+    return date(today.year - 1, 12, 1) if today.month == 1 else date(today.year, today.month - 1, 1)
+
+
+def records_since(today: date) -> date:
+    """Oldest due date whose payment records the route must load: the
+    statement window, and all of last month (its unpaid bills carry over)."""
+    return min(today - timedelta(days=STATEMENT_WINDOW_DAYS), _previous_month_start(today))
+
+
 def planned_obligations(
     payments: Sequence[PlannedPaymentLike],
     today: date,
     horizon_end: date,
     records: Sequence[PaymentRecord] = (),
 ) -> list[Obligation]:
+    """Each planned payment's due dates up to the horizon. A recurring one
+    left unpaid last month (November's rent still owed on 5-Dec) stays on
+    the plan as overdue until it's paid; older months are not looked at, so
+    bills nobody ticked long ago don't pile up."""
     out = []
     current = f"{today.year:04d}-{today.month:02d}"
     for p in payments:
@@ -243,11 +257,18 @@ def planned_obligations(
             paid = p.amount if p.paid_month == current else ZERO
             out.append(Obligation(p.name, None, p.amount, paid=paid, ref=f"planned:{p.id}:"))
             continue
-        for y, m in _months(today, horizon_end):
+        created = getattr(p, "created_at", None)
+        for y, m in _months(_previous_month_start(today), horizon_end):
             if not is_due_month(p, y, m):
                 continue
             due = date(y, m, min(p.due_day, calendar.monthrange(y, m)[1]))
             if due > horizon_end:
+                continue
+            if (y, m) < (today.year, today.month) and (
+                created is None or due < created.date()
+            ):
+                # Last month's bill only counts if it existed back then (a
+                # payment typed in today didn't go unpaid in November).
                 continue
             checked = p.amount if p.paid_month == f"{y:04d}-{m:02d}" else ZERO
             paid = max(checked, _recorded(records, due, planned=p.id))

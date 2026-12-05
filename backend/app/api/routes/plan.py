@@ -54,6 +54,7 @@ from app.services.cash_position_sources import (
     held_by_line,
     is_due_month,
     later_obligations,
+    records_since,
 )
 from app.services.net_worth import keep_cash_reconciled, net_worth
 from app.services.partner_money import hold_name
@@ -270,7 +271,7 @@ async def cash_position(
             await db.execute(
                 select(ObligationPayment).where(
                     ObligationPayment.user_id == current_user.id,
-                    ObligationPayment.due_date >= today - timedelta(days=STATEMENT_WINDOW_DAYS),
+                    ObligationPayment.due_date >= records_since(today),
                 )
             )
         )

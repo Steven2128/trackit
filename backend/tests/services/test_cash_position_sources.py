@@ -255,6 +255,64 @@ def test_partial_payments_add_up_per_due_date() -> None:
     assert obs[0].ref == f"planned:{rent.id}:2026-10-24"
 
 
+def test_last_months_unpaid_rent_carries_over_as_overdue() -> None:
+    """November's rent half paid (the 198.000 repair) is still owed on
+    5-Dec, next to December's; the bills paid in November don't come back."""
+    rent = _pp("Arriendo", "850000", 24)
+    rent.created_at = datetime(2026, 7, 13, tzinfo=timezone.utc)
+    internet = _pp("Internet", "45000", 5)
+    internet.created_at = datetime(2026, 7, 13, tzinfo=timezone.utc)
+    records = [
+        PaymentRecord(date(2026, 11, 24), Decimal("198000"), planned_payment_id=rent.id),
+        PaymentRecord(date(2026, 11, 5), Decimal("45000"), planned_payment_id=internet.id),
+    ]
+    obs = planned_obligations([rent, internet], date(2026, 12, 5), date(2026, 12, 31), records)
+    assert [(o.name, o.paid) for o in obs] == [
+        ("Arriendo (24/11)", Decimal("198000")),
+        ("Arriendo (24/12)", 0),
+        ("Internet (5/12)", 0),
+    ]
+
+    pos = compute_position(
+        build_inputs(
+            today=date(2026, 12, 5),
+            horizon_end=date(2026, 12, 18),
+            balance=Decimal("1705653"),
+            income_sources=[],
+            credits=[],
+            planned_payments=[rent],
+            debts=[],
+            debt_payments=[],
+            pay_due_on_payday=True,
+            records=records,
+        )
+    )
+    assert pos.overdue == ["Arriendo (24/11)"]
+    assert pos.due_before_next_income == Decimal("652000")
+
+
+def test_carry_over_skips_bills_created_later_and_older_months() -> None:
+    late = _pp("Gimnasio", "90000", 10)
+    late.created_at = datetime(2026, 11, 20, tzinfo=timezone.utc)  # after 10-Nov
+    old = _pp("Arriendo", "850000", 24)
+    old.created_at = datetime(2026, 7, 13, tzinfo=timezone.utc)
+    obs = planned_obligations([late, old], date(2026, 12, 5), date(2026, 12, 31))
+    # No 10-Nov gym, and nothing from October.
+    assert [o.due for o in obs] == [
+        date(2026, 12, 10),
+        date(2026, 11, 24),
+        date(2026, 12, 24),
+    ]
+
+
+def test_records_since_covers_all_of_last_month() -> None:
+    from app.services.cash_position_sources import records_since
+
+    assert records_since(date(2026, 12, 31)) == date(2026, 11, 1)
+    assert records_since(date(2026, 12, 5)) == date(2026, 10, 31)
+    assert records_since(date(2027, 1, 3)) == date(2026, 11, 29)
+
+
 def test_planned_debt_payment_replaces_the_minimum() -> None:
     bdb = _debt("182224", date(2026, 11, 5), planned="700000", email_format=None,
                 bank="Banco de Bogotá")
