@@ -14,9 +14,8 @@ import {
   useUpsertAccount,
   type AccountKind,
 } from "../services/queries/accounts";
-import { useCreateManualMovement } from "../services/queries/transactions";
+import { useSpendableCategories, useCreateManualMovement } from "../services/queries/transactions";
 import { colors } from "../theme/colors";
-import { CATEGORIES, INTERNAL_CATEGORIES } from "../utils/categories";
 import { formatCOP, formatCOPInput, parseCOP } from "../utils/currency";
 import { Alert } from "../utils/alert";
 import { expenseInstant } from "../utils/dates";
@@ -44,15 +43,12 @@ const FROM: { key: "cash" | "davivienda" | "nequi"; label: string }[] = [
   { key: "nequi", label: "Nequi" },
 ];
 
-// Categories that make sense for a cash expense (no system-only ones).
-const SPENDABLE = CATEGORIES.filter(
-  (c) => !INTERNAL_CATEGORIES.includes(c.key),
-);
 
 export default function AccountSheet({ editing, onClose }: Props) {
   const sheetRef = useRef<BottomSheet>(null);
   const sheet = useWebSheet(editing !== null);
   const snapPoints = useMemo(() => ["70%"], []);
+  const spendable = useSpendableCategories();
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -209,7 +205,7 @@ export default function AccountSheet({ editing, onClose }: Props) {
             <ExpenseDayPicker daysAgo={daysAgo} onChange={setDaysAgo} />
             <Text style={styles.label}>Categoría</Text>
             <View style={styles.chips}>
-              {SPENDABLE.map((c) => (
+              {spendable.map((c) => (
                 <Pressable
                   key={c.key}
                   onPress={() => setCategory(category === c.key ? null : c.key)}

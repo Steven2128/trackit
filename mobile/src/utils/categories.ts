@@ -87,6 +87,15 @@ export function slugifyCategory(name: string): string {
     .slice(0, 64);
 }
 
+/** Categories a spending picker offers: the built-in ones (minus money
+ * moving around) and then the user's own, in alphabetical order. */
+export function spendableCategories(used: Array<string | null | undefined> = []): CategoryDef[] {
+  return [
+    ...CATEGORIES.filter((c) => !INTERNAL_CATEGORIES.includes(c.key)),
+    ...customCategoryKeys(used).map((key) => getCategory(key)),
+  ];
+}
+
 // Custom category keys present in a list (e.g. budget status items) that
 // aren't part of the built-in set.
 export function customCategoryKeys(keys: Array<string | null | undefined>): string[] {

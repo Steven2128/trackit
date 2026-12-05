@@ -22,6 +22,7 @@ import { useBudgetStatus } from "../services/queries/budgets";
 import { useContacts } from "../services/queries/contacts";
 import {
   useTransactions,
+  useUsedCategories,
   type TransactionOut,
 } from "../services/queries/transactions";
 import { colors } from "../theme/colors";
@@ -85,6 +86,7 @@ export default function TransactionsScreen() {
   }, [route.params]);
 
   const { data: budgetStatus } = useBudgetStatus();
+  const { data: usedCategories } = useUsedCategories();
   // Typing searches every month on the server (debounced); the result is
   // filtered again here so it matches what the row shows.
   const [debounced, setDebounced] = useState("");
@@ -136,9 +138,10 @@ export default function TransactionsScreen() {
     () =>
       customCategoryKeys([
         ...(budgetStatus?.items ?? []).map((i) => i.category),
+        ...(usedCategories ?? []),
         ...items.map((tx) => tx.category),
       ]),
-    [budgetStatus, items],
+    [budgetStatus, usedCategories, items],
   );
 
   const totals = useMemo(() => {

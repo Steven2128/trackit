@@ -3,10 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useContacts } from "../services/queries/contacts";
-import { useCreateManualMovement, type ManualMovement } from "../services/queries/transactions";
+import { useSpendableCategories, useCreateManualMovement, type ManualMovement } from "../services/queries/transactions";
 import { colors } from "../theme/colors";
 import { Alert } from "../utils/alert";
-import { CATEGORIES, INTERNAL_CATEGORIES } from "../utils/categories";
 import { formatCOPInput, parseCOP, toCOPInput } from "../utils/currency";
 import { expenseInstant } from "../utils/dates";
 import ContactPicker from "./ContactPicker";
@@ -37,7 +36,6 @@ const ACCOUNTS: { key: ManualMovement["account"]; label: string }[] = [
   { key: "cash", label: "Efectivo" },
 ];
 
-const SPENDABLE = CATEGORIES.filter((c) => !INTERNAL_CATEGORIES.includes(c.key));
 
 type Props = { preset: PersonMovementPreset | null; onClose: () => void };
 
@@ -47,6 +45,7 @@ export default function PersonMovementSheet({ preset, onClose }: Props) {
   const sheetRef = useRef<BottomSheet>(null);
   const sheet = useWebSheet(preset !== null);
   const snapPoints = useMemo(() => ["90%"], []);
+  const spendable = useSpendableCategories();
   const create = useCreateManualMovement();
   const { data: contacts } = useContacts();
 
@@ -215,7 +214,7 @@ export default function PersonMovementSheet({ preset, onClose }: Props) {
             />
             <Text style={styles.label}>Categoría</Text>
             <View style={styles.chips}>
-              {SPENDABLE.map((c) => (
+              {spendable.map((c) => (
                 <Chip
                   key={c.key}
                   label={c.label}

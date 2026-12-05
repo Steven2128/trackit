@@ -1,4 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+
+import { spendableCategories, type CategoryDef } from "../../utils/categories";
 
 import { api } from "../api";
 import { accountsQueryKey } from "./accounts";
@@ -89,6 +92,22 @@ export type SharedSummary = {
   people: { contact_id: string; name: string; balance: string }[];
   items: TransactionOut[]; // latest shared debits, reimbursements and person movements
 };
+
+/** Every category the user has used (movements, budgets, rules). Under the
+ * "transactions" key so a recategorized movement refreshes it. */
+export function useUsedCategories() {
+  return useQuery({
+    queryKey: ["transactions", "categories"],
+    queryFn: async () => (await api.get<string[]>("/transactions/categories")).data,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Built-in spending categories plus every custom one the user has. */
+export function useSpendableCategories(): CategoryDef[] {
+  const { data } = useUsedCategories();
+  return useMemo(() => spendableCategories(data), [data]);
+}
 
 /** Running tab of shared expenses (GET /transactions/shared). Lives under
  * the "transactions" key, so every movement edit refreshes it. */

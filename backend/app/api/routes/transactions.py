@@ -23,7 +23,9 @@ from sqlalchemy.sql import ColumnElement
 from app.api.deps import CurrentUser, DbSession
 from app.core.time_utils import current_month_local, month_filter, not_in_excluded
 from app.models.account import AccountKind
+from app.models.budget import Budget
 from app.models.contact import Contact
+from app.models.merchant_category_rule import MerchantCategoryRule
 from app.models.debt import Debt
 from app.models.transaction import OWN_AMOUNT, Transaction, TransactionType
 from app.models.transaction_share import TransactionShare
@@ -163,6 +165,23 @@ async def list_transactions(
     items = [TransactionOut.model_validate(t) for t in rows_result.scalars().all()]
 
     return TransactionListResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/categories", response_model=list[str])
+async def used_categories(current_user: CurrentUser, db: DbSession) -> list[str]:
+    """Every category the user has ever used: on a movement, a budget or a
+    merchant rule. The app adds its built-in ones; this is how the custom
+    ones ("mercado", "otros") reach every picker."""
+    uid = current_user.id
+    found: set[str] = set()
+    for column, owner in (
+        (Transaction.category, Transaction.user_id),
+        (Budget.category, Budget.user_id),
+        (MerchantCategoryRule.category, MerchantCategoryRule.user_id),
+    ):
+        rows = await db.execute(select(column).where(owner == uid, column.is_not(None)).distinct())
+        found.update(r[0] for r in rows.all())
+    return sorted(found)
 
 
 @router.get("/shared", response_model=SharedSummary)

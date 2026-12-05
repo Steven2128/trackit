@@ -19,6 +19,7 @@ import { useRuleSuggestion, useSaveCategoryRule } from "../services/queries/cate
 import {
   useDeleteCashTransaction,
   useUpdateTransaction,
+  useUsedCategories,
   type TransactionOut,
 } from "../services/queries/transactions";
 import { colors } from "../theme/colors";
@@ -134,13 +135,15 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
 
   // User-defined categories: whatever budgets or this transaction reference
   // beyond the built-in set.
+  const { data: usedCategories } = useUsedCategories();
   const customKeys = useMemo(
     () =>
       customCategoryKeys([
         ...(budgetStatus?.items ?? []).map((i) => i.category),
+        ...(usedCategories ?? []),
         transaction?.category,
       ]),
-    [budgetStatus, transaction],
+    [budgetStatus, usedCategories, transaction],
   );
 
   function handleSave() {
