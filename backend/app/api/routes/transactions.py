@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.sql import ColumnElement
 
 from app.api.deps import CurrentUser, DbSession
@@ -75,6 +75,45 @@ ALLOWED_CATEGORIES = {rule.category for rule in RULES} | set(
 CUSTOM_CATEGORY_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 
 
+_ACCENTS = ("áéíóúüñ", "aeiouun")
+
+
+def _fold(column):
+    """Lowercase without accents ("Compañía" ~ "compania"), no extension needed."""
+    return func.translate(func.lower(column), *_ACCENTS)
+
+
+def _fold_text(text: str) -> str:
+    return text.lower().translate(str.maketrans(*_ACCENTS))
+
+
+def _search_filter(q: str | None, q_categories: str | None) -> ColumnElement[bool] | None:
+    """The Movimientos search, over every month: merchant or note contain the
+    text (accents ignored), the amount contains its digits ("50.000" →
+    50000), or the category is one whose label matched on the client
+    (labels are Spanish and live in the app, the column holds slugs)."""
+    text = (q or "").strip()
+    if not text:
+        return None
+    needle = f"%{_fold_text(text)}%"
+    clauses = [
+        _fold(Transaction.merchant).like(needle),
+        _fold(Transaction.note).like(needle),
+    ]
+    digits = re.sub(r"[.$\s]", "", text)
+    if digits.isdigit():
+        clauses.append(
+            cast(func.round(Transaction.amount), String).like(f"%{digits}%")
+        )
+    keys = [k for k in (q_categories or "").split(",") if k]
+    if UNCATEGORIZED in keys:
+        clauses.append(Transaction.category.is_(None))
+    keys = [k for k in keys if k != UNCATEGORIZED]
+    if keys:
+        clauses.append(Transaction.category.in_(keys))
+    return or_(*clauses)
+
+
 @router.get("", response_model=TransactionListResponse)
 async def list_transactions(
     current_user: CurrentUser,
@@ -84,11 +123,20 @@ async def list_transactions(
     type: TransactionType | None = Query(default=None),
     debt_id: uuid.UUID | None = Query(default=None),
     contact_id: uuid.UUID | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=100),
+    q_categories: str | None = Query(default=None, max_length=1000),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> TransactionListResponse:
     filters = [Transaction.user_id == current_user.id]
-    filters.extend(month_filter(month))
+    search = _search_filter(q, q_categories)
+    if search is not None:
+        # A search looks through every month unless one is asked for.
+        filters.append(search)
+        if month is not None:
+            filters.extend(month_filter(month))
+    else:
+        filters.extend(month_filter(month))
     if category == UNCATEGORIZED:
         filters.append(Transaction.category.is_(None))
     elif category is not None:

@@ -49,6 +49,10 @@ export type TransactionFilters = {
   debtId?: string | null;
   // Movements that name this person (as contact or in a split).
   contactId?: string | null;
+  // Text search; without a month it looks through every month.
+  q?: string | null;
+  // Categories whose label matched the search (labels live in the app).
+  qCategories?: string[];
   limit?: number;
 };
 
@@ -67,6 +71,10 @@ export function useTransactions(filters: TransactionFilters) {
       if (filters.category) params.category = filters.category;
       if (filters.type) params.type = filters.type;
       if (filters.contactId) params.contact_id = filters.contactId;
+      if (filters.q) params.q = filters.q;
+      if (filters.q && filters.qCategories?.length) {
+        params.q_categories = filters.qCategories.join(",");
+      }
       const res = await api.get<TransactionListResponse>("/transactions", { params });
       return res.data;
     },

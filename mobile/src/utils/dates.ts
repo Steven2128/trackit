@@ -19,7 +19,9 @@ export function formatDayHeader(iso: string): string {
   const key = ymdLocal(d);
   if (key === ymdLocal(today)) return "Hoy";
   if (key === ymdLocal(yesterday)) return "Ayer";
-  return `${d.getDate()} ${MESES[d.getMonth()]}`;
+  // Search results span months: an older year says which.
+  const year = d.getFullYear() === today.getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MESES[d.getMonth()]}${year}`;
 }
 
 export function dayKey(iso: string): string {

@@ -84,11 +84,37 @@ export default function TransactionsScreen() {
     if (route.params?.month) setMonth(route.params.month);
   }, [route.params]);
 
-  const query = useTransactions({ month, category, contactId, limit: 200 });
+  const { data: budgetStatus } = useBudgetStatus();
+  // Typing searches every month on the server (debounced); the result is
+  // filtered again here so it matches what the row shows.
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const searching = debounced.length > 0;
+  const qCategories = useMemo(() => {
+    const n = normalize(debounced);
+    if (!n) return [];
+    const keys = [
+      ...CATEGORIES.map((c) => c.key),
+      ...(budgetStatus?.items ?? []).map((i) => i.category),
+    ];
+    const hits = new Set<string>();
+    for (const key of keys) {
+      const labels = [getCategory(key, "debit").label, getCategory(key, "credit").label];
+      if (labels.some((l) => normalize(l).includes(n))) hits.add(key);
+    }
+    if (normalize("Sin categoría").includes(n)) hits.add(UNCATEGORIZED);
+    return [...hits];
+  }, [debounced, budgetStatus]);
+  const query = useTransactions(
+    searching
+      ? { q: debounced, qCategories, category, contactId, limit: 500 }
+      : { month, category, contactId, limit: 200 },
+  );
   const items = query.data?.items ?? [];
-  // Search is client-side too: the month is already loaded, and it matches
-  // what the user sees (merchant, note, category label, amount).
-  const needle = normalize(search.trim());
+  const needle = normalize(debounced);
   const visibleItems = items.filter((tx) => {
     if (typeFilter && tx.transaction_type !== typeFilter) return false;
     if (!needle) return true;
@@ -106,7 +132,6 @@ export default function TransactionsScreen() {
   });
   const activeFilters = (category ? 1 : 0) + (typeFilter ? 1 : 0) + (contactId ? 1 : 0);
   const filtersLit = showFilters || activeFilters > 0;
-  const { data: budgetStatus } = useBudgetStatus();
   const customKeys = useMemo(
     () =>
       customCategoryKeys([
@@ -167,6 +192,12 @@ export default function TransactionsScreen() {
         {/* Month switcher + totals share one compact band so the list starts
             high; on wide screens it's a single row. */}
         <View style={[styles.topBand, isWide && styles.topBandWide]}>
+          {searching ? (
+            <View style={[styles.header, isWide && styles.headerWide]}>
+              <Ionicons name="search" size={16} color={colors.textSecondary} />
+              <Text style={styles.headerTitle}>Todos los meses</Text>
+            </View>
+          ) : (
           <View style={[styles.header, isWide && styles.headerWide]}>
             <Pressable
               onPress={() => setMonth((m) => shiftMonth(m, -1))}
@@ -191,6 +222,7 @@ export default function TransactionsScreen() {
               <Ionicons name="chevron-forward" size={16} color={colors.textPrimary} />
             </Pressable>
           </View>
+          )}
 
           <View style={[styles.summaryRow, isWide && styles.summaryRowWide]}>
             <Pressable
