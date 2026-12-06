@@ -463,6 +463,29 @@ def test_early_window_starts_on_its_day() -> None:
     assert [i.name for i in out] == ["Bonificación (6/11)"]
 
 
+# --- one-off income ---
+
+PRIMA = SimpleNamespace(
+    name="Prima", amount=Decimal("1236492"), expected_day=18, expected_date=date(2026, 12, 18)
+)
+
+
+def test_one_off_income_is_expected_only_on_its_date() -> None:
+    out = expected_incomes([PRIMA], [], date(2026, 12, 6), date(2027, 2, 5))
+    assert [(i.name, i.on) for i in out] == [("Prima (18/12)", date(2026, 12, 18))]
+
+
+def test_one_off_income_once_received_is_gone() -> None:
+    credits = [Credit(date(2026, 12, 17), Decimal("1236492"))]
+    out = expected_incomes([PRIMA], credits, date(2026, 12, 18), date(2027, 1, 5))
+    assert out == []
+
+
+def test_one_off_income_outside_the_horizon_is_not_expected() -> None:
+    out = expected_incomes([PRIMA], [], date(2026, 12, 6), date(2026, 12, 15))
+    assert out == []
+
+
 # --- someone else's money kept for a payment ---
 
 

@@ -145,7 +145,7 @@ async def health_score(
     # Monthly income from the configured calendar (None when not set up).
     income_result = await db.execute(
         select(func.coalesce(func.sum(IncomeSource.amount), 0)).where(
-            IncomeSource.user_id == current_user.id
+            IncomeSource.user_id == current_user.id, IncomeSource.expected_date.is_(None)
         )
     )
     monthly_income = Decimal(income_result.scalar_one())

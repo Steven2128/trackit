@@ -166,7 +166,9 @@ async def collect_user_alerts(db: AsyncSession, user_id) -> list[PushAlert]:
         ]
 
     incomes_result = await db.execute(
-        select(IncomeSource).where(IncomeSource.user_id == user_id)
+        select(IncomeSource).where(
+            IncomeSource.user_id == user_id, IncomeSource.expected_date.is_(None)
+        )
     )
     payments_result = await db.execute(
         select(PlannedPayment).where(PlannedPayment.user_id == user_id)

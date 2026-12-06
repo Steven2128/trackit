@@ -174,7 +174,9 @@ async def delete_planned_payment(
 @router.get("/cashflow", response_model=CashFlowResponse)
 async def cash_flow(current_user: CurrentUser, db: DbSession) -> CashFlowResponse:
     incomes_result = await db.execute(
-        select(IncomeSource).where(IncomeSource.user_id == current_user.id)
+        select(IncomeSource).where(
+            IncomeSource.user_id == current_user.id, IncomeSource.expected_date.is_(None)
+        )
     )
     payments_result = await db.execute(
         select(PlannedPayment).where(PlannedPayment.user_id == current_user.id)

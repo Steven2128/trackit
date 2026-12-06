@@ -15,6 +15,8 @@ class IncomeSourceBase(BaseModel):
     expected_day: int = Field(..., ge=1, le=31)
     # Can arrive early, from this day of the previous month.
     early_from_day: int | None = Field(default=None, ge=1, le=31)
+    # One-off: expected once on this date (the prima), not every month.
+    expected_date: date | None = None
 
 
 class IncomeSourceCreate(IncomeSourceBase):
@@ -26,6 +28,7 @@ class IncomeSourceUpdate(BaseModel):
     amount: Decimal | None = Field(default=None, gt=0, le=MAX_NUMERIC_14_2)
     expected_day: int | None = Field(default=None, ge=1, le=31)
     early_from_day: int | None = Field(default=None, ge=1, le=31)
+    expected_date: date | None = None
 
 
 class IncomeSourceOut(IncomeSourceBase):

@@ -55,6 +55,7 @@ class IncomeSourceLike(Protocol):
     amount: Decimal
     expected_day: int
     # Optional: may arrive from this day of the previous month.
+    # Optional: one-off income expected only on this date (``expected_date``).
 
 
 class PlannedPaymentLike(Protocol):
@@ -172,11 +173,13 @@ def expected_incomes(
     paid the same week."""
     start = today - timedelta(days=LATE_LOOKBACK_DAYS + RECEIVED_DAYS_BEFORE)
     expected: list[tuple[date, IncomeSourceLike]] = []
-    for y, m in _months(start, horizon_end):
-        for src in sources:
-            on = payday(y, m, src.expected_day)
+    for src in sources:
+        once = getattr(src, "expected_date", None)
+        days = [once] if once else [payday(y, m, src.expected_day) for y, m in _months(start, horizon_end)]
+        for on in days:
             if today - timedelta(days=LATE_LOOKBACK_DAYS) <= on <= horizon_end:
                 expected.append((on, src))
+    expected.sort(key=lambda e: e[0])
 
     pairs = []
     for ei, (on, src) in enumerate(expected):
