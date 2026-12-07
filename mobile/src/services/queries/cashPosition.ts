@@ -4,6 +4,7 @@ import { api } from "../api";
 import { accountsQueryKey } from "./accounts";
 import { budgetsQueryKey } from "./budgets";
 import { dashboardQueryKey } from "./dashboard";
+import { planQueryKey } from "./plan";
 
 /** GET /cashflow/position — how much of today's money is really free,
  *  window by window until the payday after next (backend
@@ -21,6 +22,9 @@ export type PositionLine = {
   // Someone else's money kept for this payment: amount + held is what
   // leaves on the due date. Not part of the sums.
   held?: string | null;
+  // A bill that varies whose amount for this due date isn't typed yet:
+  // total is the last known one, reserved meanwhile.
+  needs_amount?: boolean;
 };
 
 export type PositionWindow = {
@@ -154,6 +158,29 @@ export function useUndoObligationPayment() {
       await api.delete(`/obligation-payments/${id}`);
     },
     onSuccess: invalidate,
+  });
+}
+
+/** Type how much one due date asks for (PUT /obligation-amounts). */
+export function useSetObligationAmount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (vars: { ref: string; amount: number }) => {
+      const target = parseRef(vars.ref);
+      if (!target) throw new Error("Este pago no tiene fecha.");
+      await api.put("/obligation-amounts", {
+        ...(target.kind === "planned"
+          ? { planned_payment_id: target.id }
+          : { debt_id: target.id }),
+        due_date: target.due,
+        amount: vars.amount.toString(),
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: cashPositionQueryKey });
+      // A varying bill's typed amount also becomes its amount in the plan.
+      qc.invalidateQueries({ queryKey: planQueryKey });
+    },
   });
 }
 

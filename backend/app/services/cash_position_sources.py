@@ -10,7 +10,9 @@ Pure: the route (``GET /cashflow/position``) loads rows and passes them in.
 - obligations: each ``planned_payments`` row — on ``due_day`` every month
   or every ``every_months`` (water: every 2, counted from ``first_month``),
   or once on ``due_date`` (money owed to a friend); bills whose amount
-  varies count as estimates — and each debt's next due
+  varies are never guessed: until the user types the month's amount
+  (``obligation_amounts``) they reserve the last known one and ask for it
+  ("falta escribir el monto") — and each debt's next due
   date for the larger of its minimum and what the user plans to pay.
   What's already paid toward a due date = ``obligation_payments`` for it
   (partial or ahead); the old monthly check-off still counts as paid in
@@ -117,6 +119,28 @@ class PaymentRecord:
     amount: Decimal
     planned_payment_id: object = None
     debt_id: object = None
+
+
+@dataclass(frozen=True)
+class AmountEntry:
+    """An obligation_amounts row: the real amount of one due date."""
+
+    due_date: date
+    amount: Decimal
+    planned_payment_id: object = None
+    debt_id: object = None
+
+
+def _entered(
+    amounts: Sequence[AmountEntry], due: date, *, planned=None, debt=None
+) -> Decimal | None:
+    for a in amounts:
+        if a.due_date == due and (
+            (planned is not None and a.planned_payment_id == planned)
+            or (debt is not None and a.debt_id == debt)
+        ):
+            return a.amount
+    return None
 
 
 def _recorded(records: Sequence[PaymentRecord], due: date, *, planned=None, debt=None) -> Decimal:
@@ -236,6 +260,7 @@ def planned_obligations(
     today: date,
     horizon_end: date,
     records: Sequence[PaymentRecord] = (),
+    amounts: Sequence[AmountEntry] = (),
 ) -> list[Obligation]:
     """Each planned payment's due dates up to the horizon. A recurring one
     left unpaid last month (November's rent still owed on 5-Dec) stays on
@@ -274,21 +299,29 @@ def planned_obligations(
                 # payment typed in today didn't go unpaid in November).
                 continue
             checked = p.amount if p.paid_month == f"{y:04d}-{m:02d}" else ZERO
-            paid = max(checked, _recorded(records, due, planned=p.id))
+            recorded = _recorded(records, due, planned=p.id)
+            paid = max(checked, recorded)
+            amount, status = p.amount, AmountStatus.confirmed
+            if getattr(p, "amount_varies", False):
+                # A bill that changes every time is never guessed: the
+                # typed amount, else what was paid toward it (that was the
+                # bill), else the last known one while asking for it.
+                entered = _entered(amounts, due, planned=p.id)
+                if entered is not None:
+                    amount = entered
+                elif recorded > 0:
+                    amount = recorded
+                elif not checked:
+                    status = AmountStatus.to_enter
             # Past due this month and not fully paid: still owed (overdue).
-            if due < today and paid >= p.amount:
+            if due < today and paid >= amount:
                 continue
             out.append(
                 Obligation(
                     f"{p.name} ({due.day}/{due.month})",
                     due,
-                    p.amount,
-                    # A bill that changes every time: the amount is a guess.
-                    status=(
-                        AmountStatus.estimated
-                        if getattr(p, "amount_varies", False)
-                        else AmountStatus.confirmed
-                    ),
+                    amount,
+                    status=status,
                     paid=paid,
                     ref=f"planned:{p.id}:{due}",
                 )
@@ -312,6 +345,7 @@ def _next_statement(
     today: date,
     horizon_end: date,
     records: Sequence[PaymentRecord],
+    amounts: Sequence[AmountEntry] = (),
 ) -> Obligation | None:
     """What the next statement of a card read by email will ask for, before
     it arrives, as one payment: everything bought since the last one, in
@@ -327,13 +361,15 @@ def _next_statement(
         (p.amount for p in purchases if p.debt_id == d.id and p.at >= statement_at), ZERO
     )
     amount = spent + (getattr(d, "next_installments", None) or ZERO)
-    if amount == 0:
+    entered = _entered(amounts, due, debt=d.id)
+    if entered is None and amount == 0:
         return None
     return Obligation(
         f"Próximo extracto {d.bank_name}",
         due,
-        amount,
-        status=AmountStatus.estimated,
+        entered if entered is not None else amount,
+        # Until the statement comes, the user types what it asks for.
+        status=AmountStatus.confirmed if entered is not None else AmountStatus.to_enter,
         paid=_recorded(records, due, debt=d.id),
         ref=f"debt:{d.id}:{due}",
     )
@@ -346,6 +382,7 @@ def debt_obligations(
     horizon_end: date | None = None,
     records: Sequence[PaymentRecord] = (),
     purchases: Sequence[CardPurchase] = (),
+    amounts: Sequence[AmountEntry] = (),
 ) -> list[Obligation]:
     """Each debt's due dates in the horizon, for max(minimum, planned).
 
@@ -358,7 +395,7 @@ def debt_obligations(
     horizon_end = horizon_end or today
     out = []
     for d in debts:
-        upcoming = _next_statement(d, purchases, today, horizon_end, records)
+        upcoming = _next_statement(d, purchases, today, horizon_end, records, amounts)
         if upcoming is not None:
             out.append(upcoming)
         amount = max(d.minimum_payment or ZERO, d.planned_payment or ZERO)
@@ -396,12 +433,19 @@ def debt_obligations(
                     (p.amount for p in payments if p.debt_id == d.id and since <= p.on <= when),
                     ZERO,
                 )
+            # Dates rolled past the typed one have no statement behind them:
+            # the user types each month's amount (the last known one is
+            # reserved meanwhile).
+            entered = _entered(amounts, when, debt=d.id)
+            status = AmountStatus.to_enter if rolled or i else AmountStatus.confirmed
+            if entered is not None:
+                status = AmountStatus.confirmed
             out.append(
                 Obligation(
                     name,
                     when,
-                    amount,
-                    status=AmountStatus.estimated if rolled or i else AmountStatus.confirmed,
+                    entered if entered is not None else amount,
+                    status=status,
                     paid=paid,
                     ref=f"debt:{d.id}:{when}",
                 )
@@ -422,6 +466,7 @@ def later_obligations(
     debt_payments: Sequence[DebtPayment],
     records: Sequence[PaymentRecord] = (),
     card_purchases: Sequence[CardPurchase] = (),
+    amounts: Sequence[AmountEntry] = (),
 ) -> list[Obligation]:
     """What's still to pay this month after the horizon (December's rent on
     the 24th when the horizon stops on the 20th). Shown so nothing pending
@@ -431,8 +476,8 @@ def later_obligations(
     if end <= horizon_end:
         return []
     found = [
-        *planned_obligations(planned_payments, today, end, records),
-        *debt_obligations(debts, debt_payments, today, end, records, card_purchases),
+        *planned_obligations(planned_payments, today, end, records, amounts),
+        *debt_obligations(debts, debt_payments, today, end, records, card_purchases, amounts),
     ]
     return sorted(
         (o for o in found if o.due is not None and o.due > horizon_end),
@@ -475,6 +520,7 @@ def build_inputs(
     fund_holds: Sequence[FundHoldLike] = (),
     records: Sequence[PaymentRecord] = (),
     card_purchases: Sequence[CardPurchase] = (),
+    amounts: Sequence[AmountEntry] = (),
 ) -> PositionInputs:
     return PositionInputs(
         today=today,
@@ -483,9 +529,9 @@ def build_inputs(
         holds=holds(fund_holds),
         incomes=tuple(expected_incomes(income_sources, credits, today, horizon_end)),
         obligations=(
-            *planned_obligations(planned_payments, today, horizon_end, records),
+            *planned_obligations(planned_payments, today, horizon_end, records, amounts),
             *debt_obligations(
-                debts, debt_payments, today, horizon_end, records, card_purchases
+                debts, debt_payments, today, horizon_end, records, card_purchases, amounts
             ),
         ),
         pay_due_on_payday=pay_due_on_payday,

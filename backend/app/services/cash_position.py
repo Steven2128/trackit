@@ -94,6 +94,9 @@ class AmountStatus(str, enum.Enum):
     confirmed = "confirmed"
     estimated = "estimated"
     unknown = "unknown"
+    # A bill that varies and the user hasn't typed this month's amount yet:
+    # reserved with the last known amount, shown as "falta escribir el monto".
+    to_enter = "to_enter"
 
 
 @dataclass(frozen=True)
@@ -184,6 +187,7 @@ class WindowLine:
     due: date | None = None
     total: Decimal = ZERO  # what the due date asks for; paid = total − amount
     ref: str | None = None
+    needs_amount: bool = False  # the user has to type this month's amount
 
 
 @dataclass
@@ -305,7 +309,10 @@ def compute_position(inp: PositionInputs) -> Position:
                 WindowLine(ob.name, ZERO, due=ob.due, total=owed, ref=ob.ref)
             )
             continue
-        if is_estimate:
+        needs_amount = ob.status is AmountStatus.to_enter
+        if needs_amount:
+            estimated.append(f"{ob.name} (falta escribir el monto)")
+        elif is_estimate:
             estimated.append(
                 f"{ob.name} (cota máxima)" if ob.amount is None else f"{ob.name} (estimado)"
             )
@@ -317,7 +324,13 @@ def compute_position(inp: PositionInputs) -> Position:
             overdue.append(ob.name)
         windows[window_for_due(ob.due)].obligations.append(
             WindowLine(
-                ob.name, remaining, estimated=is_estimate, due=ob.due, total=owed, ref=ob.ref
+                ob.name,
+                remaining,
+                estimated=is_estimate,
+                due=ob.due,
+                total=owed,
+                ref=ob.ref,
+                needs_amount=needs_amount,
             )
         )
 

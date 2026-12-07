@@ -19,6 +19,7 @@ from app.models.account import AccountKind
 from app.models.debt import Debt
 from app.models.fund_hold import FundHold
 from app.models.income_source import IncomeSource
+from app.models.obligation_amount import ObligationAmount
 from app.models.obligation_payment import ObligationPayment
 from app.models.planned_payment import PlannedPayment
 from app.models.transaction import Transaction, TransactionType
@@ -31,6 +32,8 @@ from app.schemas.plan import (
     IncomeSourceCreate,
     IncomeSourceOut,
     IncomeSourceUpdate,
+    ObligationAmountIn,
+    ObligationAmountOut,
     ObligationPaymentIn,
     ObligationPaymentOut,
     PlannedPaymentCreate,
@@ -45,6 +48,7 @@ from app.services.cash_flow import IncomeLike, PaymentLike, compute_cash_flow
 from app.services.cash_position import AmountStatus, compute_position
 from app.services.cash_position_sources import (
     STATEMENT_WINDOW_DAYS,
+    AmountEntry,
     CardPurchase,
     Credit,
     DebtPayment,
@@ -280,6 +284,19 @@ async def cash_position(
         .scalars()
         .all()
     ]
+    amounts = [
+        AmountEntry(r.due_date, r.amount, r.planned_payment_id, r.debt_id)
+        for r in (
+            await db.execute(
+                select(ObligationAmount).where(
+                    ObligationAmount.user_id == current_user.id,
+                    ObligationAmount.due_date >= records_since(today),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    ]
     sources = (
         (await db.execute(select(IncomeSource).where(IncomeSource.user_id == current_user.id)))
         .scalars()
@@ -360,6 +377,7 @@ async def cash_position(
         fund_holds=fund_holds,
         records=records,
         card_purchases=card_purchases,
+        amounts=amounts,
     )
     pos = compute_position(inputs)
     later = later_obligations(
@@ -370,6 +388,7 @@ async def cash_position(
         debt_payments=debt_payments,
         records=records,
         card_purchases=card_purchases,
+        amounts=amounts,
     )
     shared_pct = {f"planned:{p.id}": p.shared_pct for p in payments if p.shared_pct}
     held = held_by_line(
@@ -377,7 +396,7 @@ async def cash_position(
         [o.ref for w in pos.windows for o in w.obligations] + [o.ref for o in later],
     )
 
-    def line_out(name, amount, estimated, due, total, ref) -> PositionLineOut:
+    def line_out(name, amount, estimated, due, total, ref, needs_amount=False) -> PositionLineOut:
         return PositionLineOut(
             name=name,
             amount=amount,
@@ -385,6 +404,7 @@ async def cash_position(
             due=due,
             total=total,
             ref=ref,
+            needs_amount=needs_amount,
             shared_pct=shared_pct.get(":".join((ref or "").split(":")[:2])),
             held=held.get(ref) if ref else None,
         )
@@ -402,6 +422,7 @@ async def cash_position(
                 o.due,
                 owed,
                 o.ref,
+                o.status is AmountStatus.to_enter,
             )
         )
     notes: list[str] = []
@@ -428,7 +449,9 @@ async def cash_position(
                 income=w.income,
                 income_names=w.income_names,
                 obligations=[
-                    line_out(o.name, o.amount, o.estimated, o.due, o.total, o.ref)
+                    line_out(
+                        o.name, o.amount, o.estimated, o.due, o.total, o.ref, o.needs_amount
+                    )
                     for o in w.obligations
                 ],
                 essentials=w.essentials,
@@ -505,6 +528,58 @@ async def delete_fund_hold(hold_id: uuid.UUID, current_user: CurrentUser, db: Db
     hold = await _get_own(FundHold, hold_id, current_user.id, db)
     await db.delete(hold)
     await db.commit()
+
+
+# --- The real amount of a due date ---
+
+
+@router.put("/obligation-amounts", response_model=ObligationAmountOut)
+async def set_obligation_amount(
+    payload: ObligationAmountIn, current_user: CurrentUser, db: DbSession
+) -> ObligationAmountOut:
+    """Type how much one due date asks for (this month's electricity bill).
+    Replaces an earlier one for the same date. For a bill that varies, it
+    also becomes the amount reserved next month until that one is typed."""
+    if (payload.planned_payment_id is None) == (payload.debt_id is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="one_parent_required"
+        )
+    if payload.planned_payment_id is not None:
+        parent = await _get_own(PlannedPayment, payload.planned_payment_id, current_user.id, db)
+        parent_col = ObligationAmount.planned_payment_id
+    else:
+        parent = await _get_own(Debt, payload.debt_id, current_user.id, db)
+        parent_col = ObligationAmount.debt_id
+    row = (
+        await db.execute(
+            select(ObligationAmount).where(
+                ObligationAmount.user_id == current_user.id,
+                parent_col == parent.id,
+                ObligationAmount.due_date == payload.due_date,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = ObligationAmount(
+            user_id=current_user.id,
+            planned_payment_id=payload.planned_payment_id,
+            debt_id=payload.debt_id,
+            due_date=payload.due_date,
+            amount=payload.amount,
+        )
+        db.add(row)
+    else:
+        row.amount = payload.amount
+    if (
+        isinstance(parent, PlannedPayment)
+        and parent.amount_varies
+        and parent.due_date is None
+        and payload.due_date >= datetime.now(user_tz()).date().replace(day=1)
+    ):
+        parent.amount = payload.amount
+    await db.commit()
+    await db.refresh(row)
+    return ObligationAmountOut.model_validate(row)
 
 
 # --- Payments toward a due date ---

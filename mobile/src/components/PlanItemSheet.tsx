@@ -448,7 +448,7 @@ export default function PlanItemSheet({ editing, onClose }: Props) {
               </Field>
             ) : null}
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>El monto cambia cada vez (es un estimado)</Text>
+              <Text style={styles.switchLabel}>El monto cambia cada vez (te lo pido cada mes)</Text>
               <Switch
                 value={form.varies}
                 onValueChange={(v) => setForm((f) => ({ ...f, varies: v }))}

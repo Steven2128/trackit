@@ -130,6 +130,9 @@ class PositionLineOut(BaseModel):
     # Someone else's money kept for this payment (fund hold linked to it):
     # what leaves on the due date is amount + held. Not part of the sums.
     held: Decimal | None = None
+    # A bill that varies and this month's amount isn't typed yet: ``total``
+    # is the last known one, reserved meanwhile (PUT /obligation-amounts).
+    needs_amount: bool = False
 
 
 class PositionWindowOut(BaseModel):
@@ -200,6 +203,25 @@ class FundHoldOut(FundHoldIn):
 
     id: uuid.UUID
     created_at: datetime
+
+
+class ObligationAmountIn(BaseModel):
+    """Exactly one of planned_payment_id / debt_id."""
+
+    planned_payment_id: uuid.UUID | None = None
+    debt_id: uuid.UUID | None = None
+    due_date: date
+    amount: Decimal = Field(..., gt=0, le=MAX_NUMERIC_14_2)
+
+
+class ObligationAmountOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    planned_payment_id: uuid.UUID | None
+    debt_id: uuid.UUID | None
+    due_date: date
+    amount: Decimal
 
 
 class ObligationPaymentIn(BaseModel):

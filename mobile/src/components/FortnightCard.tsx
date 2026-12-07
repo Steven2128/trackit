@@ -14,6 +14,7 @@ import {
 import { colors } from "../theme/colors";
 import { formatIsoDay } from "../utils/dates";
 import MoneyText from "./MoneyText";
+import ObligationAmountSheet from "./ObligationAmountSheet";
 import PayObligationSheet from "./PayObligationSheet";
 
 const STATUS: Record<PositionStatus, { label: string; color: string; soft: string }> = {
@@ -28,6 +29,7 @@ const STATUS: Record<PositionStatus, { label: string; color: string; soft: strin
 export default function FortnightCard() {
   const { data, isLoading, isError, refetch } = useCashPosition();
   const [paying, setPaying] = useState<PositionLine | null>(null);
+  const [typing, setTyping] = useState<PositionLine | null>(null);
 
   if (isLoading) {
     return (
@@ -48,15 +50,23 @@ export default function FortnightCard() {
     <View style={styles.card}>
       <Header data={data} />
       <Progress data={data} />
+      <AskAmounts data={data} onType={setTyping} />
       {data.windows.map((w, i) =>
         w.obligations.length === 0 ? null : (
-          <WindowBlock key={w.start} window={w} first={i === 0} onPay={setPaying} />
+          <WindowBlock
+            key={w.start}
+            window={w}
+            first={i === 0}
+            onPay={setPaying}
+            onType={setTyping}
+          />
         ),
       )}
       <QuietWindows windows={data.windows.slice(1).filter((w) => w.obligations.length === 0)} />
-      <LaterBlock lines={data.later ?? []} onPay={setPaying} />
+      <LaterBlock lines={data.later ?? []} onPay={setPaying} onType={setTyping} />
       <Warnings data={data} />
       <PayObligationSheet line={paying} onClose={() => setPaying(null)} />
+      <ObligationAmountSheet line={typing} onClose={() => setTyping(null)} />
     </View>
   );
 }
@@ -132,14 +142,58 @@ function Progress({ data }: { data: CashPosition }) {
   );
 }
 
+/** Bills that vary are asked for, not guessed: one chip per bill whose
+ *  amount for this month isn't typed yet. */
+function AskAmounts({
+  data,
+  onType,
+}: {
+  data: CashPosition;
+  onType: (line: PositionLine) => void;
+}) {
+  const lines = [...data.windows.flatMap((w) => w.obligations), ...(data.later ?? [])].filter(
+    (l) => l.needs_amount && parseRef(l.ref) !== null,
+  );
+  if (lines.length === 0) return null;
+  return (
+    <View style={styles.ask}>
+      <View style={styles.askHeader}>
+        <Ionicons name="create-outline" size={16} color={colors.warning} />
+        <Text style={styles.askTitle}>
+          Escribí cuánto {lines.length === 1 ? "llegó este pago" : `llegaron estos ${lines.length} pagos`}
+        </Text>
+      </View>
+      <Text style={styles.askHint}>
+        Mientras no los escribas, aparto lo último que pagaste.
+      </Text>
+      <View style={styles.askChips}>
+        {lines.map((l) => (
+          <Pressable
+            key={l.ref}
+            onPress={() => onType(l)}
+            style={({ pressed }) => [styles.askChip, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.askChipText}>
+              {plainName(l.name)}
+              {l.due ? ` · ${formatIsoDay(l.due)}` : ""}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function WindowBlock({
   window: w,
   first,
   onPay,
+  onType,
 }: {
   window: PositionWindow;
   first: boolean;
   onPay: (line: PositionLine) => void;
+  onType: (line: PositionLine) => void;
 }) {
   const title = first
     ? "Antes de tu próxima nómina"
@@ -156,7 +210,7 @@ function WindowBlock({
         <Text style={styles.muted}>Nada que pagar acá.</Text>
       ) : (
         w.obligations.map((line, i) => (
-          <LineRow key={(line.ref ?? line.name) + i} line={line} onPay={onPay} />
+          <LineRow key={(line.ref ?? line.name) + i} line={line} onPay={onPay} onType={onType} />
         ))
       )}
       <View style={styles.windowFooter}>
@@ -171,7 +225,15 @@ function WindowBlock({
   );
 }
 
-function LineRow({ line, onPay }: { line: PositionLine; onPay: (l: PositionLine) => void }) {
+function LineRow({
+  line,
+  onPay,
+  onType,
+}: {
+  line: PositionLine;
+  onPay: (l: PositionLine) => void;
+  onType: (l: PositionLine) => void;
+}) {
   const done = Number(line.amount) === 0;
   const paid = Number(line.total) - Number(line.amount);
   const held = Number(line.held ?? 0);
@@ -187,7 +249,11 @@ function LineRow({ line, onPay }: { line: PositionLine; onPay: (l: PositionLine)
       <View style={styles.lineBody}>
         <Text style={[styles.lineName, done && styles.lineDone]} numberOfLines={1}>
           {plainName(line.name)}
-          {line.estimated ? <Text style={styles.estimated}> · estimado</Text> : null}
+          {line.needs_amount ? (
+            <Text style={styles.estimated}> · falta el monto</Text>
+          ) : line.estimated ? (
+            <Text style={styles.estimated}> · estimado</Text>
+          ) : null}
         </Text>
         <Text style={styles.lineMeta}>
           {line.due ? `vence ${formatIsoDay(line.due)}` : "sin fecha"}
@@ -214,12 +280,27 @@ function LineRow({ line, onPay }: { line: PositionLine; onPay: (l: PositionLine)
           ) : null}
         </Text>
       </View>
-      <MoneyText
-        value={Number(done ? line.total : line.amount) + held}
-        size="sm"
-        style={done ? styles.lineDone : undefined}
-      />
-      {payable ? (
+      {/* Tapping the amount types this month's figure (or fixes it). */}
+      <Pressable
+        onPress={() => onType(line)}
+        disabled={!payable || done}
+        accessibilityLabel={`Escribir el monto de ${plainName(line.name)}`}
+      >
+        <MoneyText
+          value={Number(done ? line.total : line.amount) + held}
+          size="sm"
+          style={done ? styles.lineDone : line.needs_amount ? styles.estimated : undefined}
+        />
+      </Pressable>
+      {payable && line.needs_amount && !done ? (
+        <Pressable
+          onPress={() => onType(line)}
+          style={({ pressed }) => [styles.payBtn, styles.amountBtn, pressed && { opacity: 0.6 }]}
+          accessibilityLabel={`Escribir el monto de ${plainName(line.name)}`}
+        >
+          <Text style={[styles.payText, styles.amountText]}>Monto</Text>
+        </Pressable>
+      ) : payable ? (
         <Pressable
           onPress={() => onPay(line)}
           style={({ pressed }) => [styles.payBtn, pressed && { opacity: 0.6 }]}
@@ -234,7 +315,15 @@ function LineRow({ line, onPay }: { line: PositionLine; onPay: (l: PositionLine)
 
 /** Due later this month, past the horizon (the rent on the 24th): shown so
  *  nothing pending disappears until it's paid; not part of "libre". */
-function LaterBlock({ lines, onPay }: { lines: PositionLine[]; onPay: (l: PositionLine) => void }) {
+function LaterBlock({
+  lines,
+  onPay,
+  onType,
+}: {
+  lines: PositionLine[];
+  onPay: (l: PositionLine) => void;
+  onType: (l: PositionLine) => void;
+}) {
   if (lines.length === 0) return null;
   return (
     <View style={styles.window}>
@@ -242,7 +331,7 @@ function LaterBlock({ lines, onPay }: { lines: PositionLine[]; onPay: (l: Positi
         <Text style={styles.windowTitle}>Más adelante este mes</Text>
       </View>
       {lines.map((line, i) => (
-        <LineRow key={(line.ref ?? line.name) + i} line={line} onPay={onPay} />
+        <LineRow key={(line.ref ?? line.name) + i} line={line} onPay={onPay} onType={onType} />
       ))}
       <Text style={styles.muted}>Se paga con la nómina anterior; no se descuenta de lo libre todavía.</Text>
     </View>
@@ -347,6 +436,28 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   payText: { color: colors.primary, fontSize: 12, fontWeight: "700" },
+  amountBtn: { borderColor: colors.warning },
+  amountText: { color: colors.warning },
+  ask: {
+    marginTop: 12,
+    backgroundColor: colors.warningSoft,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+  },
+  askHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
+  askTitle: { color: colors.textPrimary, fontSize: 13, fontWeight: "600", flex: 1 },
+  askHint: { color: colors.textSecondary, fontSize: 12 },
+  askChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  askChip: {
+    borderWidth: 1,
+    borderColor: colors.warning,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: colors.surface,
+  },
+  askChipText: { color: colors.textPrimary, fontSize: 12, fontWeight: "600" },
   quiet: { flexDirection: "row", gap: 6, alignItems: "flex-start", marginTop: 12 },
   quietText: { color: colors.textSecondary, fontSize: 12, flex: 1, lineHeight: 17 },
   quietMoney: { color: colors.textPrimary, fontWeight: "600" },

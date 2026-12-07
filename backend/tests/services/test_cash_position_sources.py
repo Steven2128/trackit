@@ -12,6 +12,7 @@ import pytest
 
 from app.services.cash_position import PositionStatus, compute_position
 from app.services.cash_position_sources import (
+    AmountEntry,
     CardPurchase,
     Credit,
     DebtPayment,
@@ -185,7 +186,7 @@ def test_next_statement_is_one_estimated_payment_from_purchases_since_the_cut() 
     )
     assert [(o.name, o.due, o.amount, o.status) for o in obs] == [
         ("Próximo extracto RappiCard", date(2026, 12, 20), Decimal("109358.84"),
-         AmountStatus.estimated),
+         AmountStatus.to_enter),
         ("Mínimo RappiCard", date(2026, 11, 20), Decimal("757430.83"), AmountStatus.confirmed),
     ]
     # Past this statement's date and the next one hasn't arrived: only the estimate.
@@ -332,13 +333,17 @@ def test_hand_typed_debt_repeats_monthly_and_rolls_past_dates() -> None:
                 bank="Banco de Bogotá")
     # 20-Nov: the 5-Nov date passed → next is 5-Dec (estimated); horizon 20-Dec.
     obs = debt_obligations([bdb], [], date(2026, 11, 20), date(2026, 12, 20))
-    assert [(o.due, o.status.value) for o in obs] == [(date(2026, 12, 5), "estimated")]
+    assert [(o.due, o.status.value) for o in obs] == [(date(2026, 12, 5), "to_enter")]
     # Long horizon from today: 5-Nov (confirmed) and 5-Dec (estimated).
     obs = debt_obligations([bdb], [], date(2026, 10, 19), date(2026, 12, 5))
     assert [(o.due, o.status.value) for o in obs] == [
         (date(2026, 11, 5), "confirmed"),
-        (date(2026, 12, 5), "estimated"),
+        (date(2026, 12, 5), "to_enter"),
     ]
+    # Once the user types December's amount, it's that and confirmed.
+    typed = [AmountEntry(date(2026, 12, 5), Decimal("171000"), debt_id=bdb.id)]
+    (ob,) = debt_obligations([bdb], [], date(2026, 11, 20), date(2026, 12, 20), amounts=typed)
+    assert (ob.amount, ob.status) == (Decimal("171000"), AmountStatus.confirmed)
 
 
 def test_recorded_debt_payment_wins_over_email_receipts() -> None:
@@ -433,8 +438,33 @@ def test_water_skips_its_off_month_and_utilities_are_estimates() -> None:
     assert "Agua (7/12)" not in by_name
     assert "Agua (7/1)" in by_name
     assert {"Luz (7/12)", "Luz (7/1)"} <= set(by_name)
-    assert by_name["Luz (7/12)"].status == AmountStatus.estimated
+    assert by_name["Luz (7/12)"].status == AmountStatus.to_enter
+    assert by_name["Luz (7/12)"].amount == Decimal("97850")  # last known, reserved
     assert by_name["Arriendo (24/11)"].status == AmountStatus.confirmed
+
+
+def test_typed_amount_replaces_the_last_known_one() -> None:
+    power = _pp("Luz", "97850", 7)
+    power.every_months, power.first_month, power.amount_varies = 1, None, True
+    typed = [AmountEntry(date(2026, 12, 7), Decimal("158220"), planned_payment_id=power.id)]
+    out = planned_obligations(
+        [power], today=date(2026, 12, 1), horizon_end=date(2026, 12, 31), amounts=typed
+    )
+    assert [(o.amount, o.status) for o in out] == [(Decimal("158220"), AmountStatus.confirmed)]
+
+
+def test_what_was_paid_toward_a_varying_bill_is_its_amount() -> None:
+    # Paid 60.000 for November's gas without typing the bill: it's settled,
+    # not overdue for the last known 80.000.
+    gas = _pp("Gas", "80000", 7)
+    gas.every_months, gas.first_month, gas.amount_varies = 1, None, True
+    from datetime import datetime, timezone
+    gas.created_at = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    records = [PaymentRecord(date(2026, 11, 7), Decimal("60000"), planned_payment_id=gas.id)]
+    out = planned_obligations(
+        [gas], today=date(2026, 12, 1), horizon_end=date(2026, 12, 31), records=records
+    )
+    assert [o.name for o in out] == ["Gas (7/12)"]
 
 
 # --- income paid early ---
