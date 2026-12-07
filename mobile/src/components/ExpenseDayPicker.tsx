@@ -28,6 +28,8 @@ type Props = {
 export default function ExpenseDayPicker({ daysAgo, onChange, cashNotice = true }: Props) {
   // Past the quick chips, the day is picked with the stepper.
   const other = daysAgo > 2;
+  // An older movement being edited must not jump forward on the first tap.
+  const maxDaysAgo = Math.max(MAX_DAYS_AGO, daysAgo);
   const { data } = useNetWorth();
   const countedAt = data?.accounts.find((a) => a.kind === "cash")?.last_reconciled_at ?? null;
 
@@ -64,11 +66,11 @@ export default function ExpenseDayPicker({ daysAgo, onChange, cashNotice = true 
       {other ? (
         <View style={styles.stepper}>
           <Pressable
-            onPress={() => onChange(Math.min(daysAgo + 1, MAX_DAYS_AGO))}
-            disabled={daysAgo >= MAX_DAYS_AGO}
+            onPress={() => onChange(Math.min(daysAgo + 1, maxDaysAgo))}
+            disabled={daysAgo >= maxDaysAgo}
             hitSlop={8}
             accessibilityLabel="Día anterior"
-            style={daysAgo >= MAX_DAYS_AGO && styles.disabled}
+            style={daysAgo >= maxDaysAgo && styles.disabled}
           >
             <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
           </Pressable>

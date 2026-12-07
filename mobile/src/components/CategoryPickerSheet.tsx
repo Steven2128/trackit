@@ -70,10 +70,10 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
   const [shared, setShared] = useState("");
   // Debits the user paid: who they split it with and each one's part.
   const [shareRows, setShareRows] = useState<ShareRow[]>([]);
-  // Typed-in cash expenses: amount and day editable, and deletable. Bank rows mirror
-  // their notification email, so their amount stays read-only.
-  // Typed-in rows (cash, paybacks by "llave", what someone else paid) have no
-  // email to diverge from: amount, day and deletion are editable.
+  // Amount and day are editable on every movement (a misread email, a bank
+  // that reports the wrong day). Only typed-in rows (cash, paybacks by
+  // "llave", what someone else paid) can be deleted: an email row would come
+  // back on the next sync.
   const isCash = transaction?.source === "cash" || !!transaction?.manual;
   const isDebit = transaction?.transaction_type === "debit";
   // An expense the person paid: their part is always set.
@@ -109,8 +109,8 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
     }
   }, [transaction]);
 
-  // Amount the shared part is measured against: the edited one for cash.
-  const total = isCash ? parseCOP(amount) : Math.round(Number(transaction?.amount ?? 0));
+  // Amount the shared part is measured against: the edited one.
+  const total = parseCOP(amount);
 
   function toggleShared() {
     setIsShared(!isShared);
@@ -150,7 +150,7 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
     if (!transaction || mutation.isPending) return;
     const name = merchant.trim();
     const newAmount = parseCOP(amount);
-    if (isCash && newAmount <= 0) {
+    if (newAmount <= 0) {
       Alert.alert("Monto inválido", "Escribí un monto en pesos mayor a 0.");
       return;
     }
@@ -193,11 +193,11 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
         category: selected,
         merchant: name || null,
         note: note.trim() || null,
-        ...(isCash && newAmount !== Math.round(Number(transaction.amount))
+        ...(newAmount !== Math.round(Number(transaction.amount))
           ? { amount: newAmount }
           : {}),
         // Only when the day changed: keeps the original time otherwise.
-        ...(isCash && daysAgo !== daysAgoOf(transaction.occurred_at)
+        ...(daysAgo !== daysAgoOf(transaction.occurred_at)
           ? { occurred_at: expenseInstant(daysAgo) }
           : {}),
         ...(theyPaid && sharedValue !== previousShared ? { shared_amount: sharedValue } : {}),
@@ -375,22 +375,22 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
       >
-        {isCash ? (
-          <>
-            <Text style={styles.label}>Monto (COP)</Text>
-            <BottomSheetTextInput
-              style={styles.input}
-              placeholder="0"
-              placeholderTextColor={colors.textSecondary}
-              value={amount}
-              onChangeText={(v) => setAmount(formatCOPInput(v))}
-              keyboardType="number-pad"
-              inputMode="numeric"
-            />
-            <Text style={styles.label}>Día</Text>
-            <ExpenseDayPicker daysAgo={daysAgo} onChange={setDaysAgo} />
-          </>
-        ) : null}
+        <Text style={styles.label}>Monto (COP)</Text>
+        <BottomSheetTextInput
+          style={styles.input}
+          placeholder="0"
+          placeholderTextColor={colors.textSecondary}
+          value={amount}
+          onChangeText={(v) => setAmount(formatCOPInput(v))}
+          keyboardType="number-pad"
+          inputMode="numeric"
+        />
+        <Text style={styles.label}>Día</Text>
+        <ExpenseDayPicker
+          daysAgo={daysAgo}
+          onChange={setDaysAgo}
+          cashNotice={transaction?.source === "cash"}
+        />
 
         <Text style={styles.label}>Nombre</Text>
         <BottomSheetTextInput

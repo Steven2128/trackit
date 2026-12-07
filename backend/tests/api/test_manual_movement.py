@@ -163,10 +163,16 @@ def test_typed_bank_row_amount_is_editable_and_stays_reconciled(reconciled) -> N
     ]
 
 
-def test_email_bank_row_amount_stays_locked() -> None:
+def test_email_bank_row_amount_can_be_fixed(reconciled) -> None:
     row = _typed_row(manual=False)
     resp = _client(_Session(row)).patch(f"/transactions/{row.id}", json={"amount": "45000"})
-    assert resp.status_code == 409
+    assert resp.status_code == 200
+    assert row.amount == Decimal("45000")
+
+
+def test_email_bank_row_cannot_be_deleted() -> None:
+    row = _typed_row(manual=False)
+    assert _client(_Session(row)).delete(f"/transactions/{row.id}").status_code == 409
 
 
 def test_typed_bank_row_can_be_deleted(reconciled) -> None:

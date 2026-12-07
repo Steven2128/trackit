@@ -46,6 +46,7 @@ from app.services.categorizer import RULES, match_user_rule
 from app.services.contact_balance import CONTACT_SOURCE, balance_effects
 from app.services.email_sync import load_user_rules
 from app.services.net_worth import (
+    BANK_SOURCES,
     MANUAL_ACCOUNT_SOURCES,
     CashExpense,
     keep_cash_reconciled,
@@ -444,11 +445,34 @@ async def _reconcile(
     after: CashExpense,
 ) -> None:
     """Keep the last reconciliation of the account a typed-in row moves."""
-    kind = MANUAL_ACCOUNT_SOURCES.get(source or "")
+    kind = MANUAL_ACCOUNT_SOURCES.get(source or "") or next(
+        (k for k, sources in BANK_SOURCES.items() if source in sources), None
+    )
     if kind is AccountKind.cash:
         await keep_cash_reconciled(db, user_id, before, after)
     elif kind is not None:
         await keep_reconciled(db, user_id, kind, before, after)
+
+
+async def _rebalance_debt(
+    db: DbSession, user_id: uuid.UUID, tx: Transaction, delta: Decimal
+) -> None:
+    """An amount fix on a movement tied to a debt moves that debt by the
+    difference: a card purchase raises it, a payment lowers it. Card rows
+    older than the email link never counted (see apply_card_event_to_balance)."""
+    if tx.debt_id is None:
+        return
+    debt = await _own_debt(db, user_id, tx.debt_id)
+    if debt is None:
+        return
+    if tx.source == "card" and (
+        debt.email_linked_at is None or tx.occurred_at < debt.email_linked_at
+    ):
+        return
+    if tx.source != "card" and debt.email_sender:
+        return  # a bank debit never moves an email-linked card (see _relink_debt)
+    raises = tx.source == "card" and tx.transaction_type == TransactionType.debit
+    debt.total_amount = max(debt.total_amount + (delta if raises else -delta), Decimal(0))
 
 
 async def _user_rule_category(db: DbSession, user_id: uuid.UUID, merchant: str) -> str | None:
@@ -539,7 +563,7 @@ async def update_transaction(
     db: DbSession,
 ) -> TransactionOut:
     """Manual edit (category, merchant name, note, shared part, contact, the manual debt a
-    debit paid; amount and date for cash and typed-in movements)
+    debit paid, amount and date)
     — feeds budget bars, summaries, dashboard and the cash balance. Partial:
     only fields present in the body change."""
     provided = payload.model_fields_set
@@ -592,27 +616,20 @@ async def update_transaction(
     if "note" in provided:
         tx.note = note
     before = _outflow(tx)
+    old_amount = tx.amount
+    # Any movement's amount and day can be fixed, email rows included (a
+    # parser misread, a bank that reports the wrong day). The sync never
+    # rewrites a row it already stored, so the fix sticks.
     if "amount" in provided:
         if payload.amount is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="invalid_amount"
-            )
-        # Bank rows mirror their notification email; editing the amount would
-        # just diverge from the bank (and from the statement reconciler).
-        if not _editable(tx):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="amount_not_editable"
             )
         tx.amount = payload.amount
     if "occurred_at" in provided:
         if payload.occurred_at is None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="invalid_date"
-            )
-        # Same reason: a bank row's date is the one in its email.
-        if not _editable(tx):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="date_not_editable"
             )
         tx.occurred_at = payload.occurred_at
     if "shared_amount" in provided:
@@ -645,6 +662,8 @@ async def update_transaction(
         )
     if provided & {"amount", "occurred_at"}:
         await _reconcile(db, current_user.id, tx.source, before, _outflow(tx))
+    if tx.amount != old_amount and "debt_id" not in provided:
+        await _rebalance_debt(db, current_user.id, tx, tx.amount - old_amount)
     await db.commit()
     await db.refresh(tx)
     return TransactionOut.model_validate(tx)

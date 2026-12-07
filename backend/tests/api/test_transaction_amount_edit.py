@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.api import deps
 from app.api.routes import transactions
+from app.models.account import AccountKind
 from app.models.transaction import TransactionType
 
 
@@ -61,6 +62,18 @@ def reconcile_calls(monkeypatch):
         calls.append((before, after))
 
     monkeypatch.setattr(transactions, "keep_cash_reconciled", _record)
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def bank_reconcile_calls(monkeypatch):
+    """Same for bank accounts (keep_reconciled)."""
+    calls = []
+
+    async def _record(_db, _user_id, kind, before, after):
+        calls.append((kind, before, after))
+
+    monkeypatch.setattr(transactions, "keep_reconciled", _record)
     return calls
 
 
@@ -115,18 +128,28 @@ def test_editing_only_the_name_leaves_reconciliation_alone(reconcile_calls) -> N
     assert reconcile_calls == []
 
 
-@pytest.mark.parametrize("source", ["davivienda", "nequi", None])
-def test_bank_transaction_date_is_rejected(source, reconcile_calls) -> None:
+@pytest.mark.parametrize(
+    "source,kind",
+    [
+        ("davivienda", AccountKind.davivienda),
+        ("pse", AccountKind.davivienda),
+        ("nequi", AccountKind.nequi),
+        ("card", None),
+        (None, None),
+    ],
+)
+def test_bank_transaction_date_can_be_edited(source, kind, bank_reconcile_calls) -> None:
     row = _tx(source)
     client, session = _client(row)
     resp = client.patch(
         f"/transactions/{row.id}", json={"occurred_at": "2026-10-14T17:00:00+00:00"}
     )
-    assert resp.status_code == 409
-    assert resp.json()["detail"] == "date_not_editable"
-    assert row.occurred_at == OCCURRED
-    assert not session.committed
-    assert reconcile_calls == []
+    assert resp.status_code == 200
+    new_date = datetime(2026, 10, 14, 17, tzinfo=timezone.utc)
+    assert row.occurred_at == new_date
+    assert session.committed
+    expected = [(kind, (Decimal("1"), OCCURRED), (Decimal("1"), new_date))] if kind else []
+    assert bank_reconcile_calls == expected
 
 
 @pytest.mark.parametrize(
@@ -181,15 +204,78 @@ def test_deleting_a_cash_expense_keeps_the_count(reconcile_calls) -> None:
     assert reconcile_calls == [((Decimal("1"), OCCURRED), None)]
 
 
-@pytest.mark.parametrize("source", ["davivienda", "nequi", None])
-def test_bank_transaction_amount_is_rejected(source) -> None:
+@pytest.mark.parametrize("source", ["davivienda", "nequi", "card", None])
+def test_bank_transaction_amount_can_be_edited(source) -> None:
     row = _tx(source)
     client, session = _client(row)
     resp = client.patch(f"/transactions/{row.id}", json={"amount": "15700"})
+    assert resp.status_code == 200
+    assert row.amount == Decimal("15700")
+    assert session.committed
+
+
+def test_bank_transaction_still_cannot_be_deleted() -> None:
+    row = _tx("davivienda")
+    client, session = _client(row)
+    resp = client.delete(f"/transactions/{row.id}")
     assert resp.status_code == 409
-    assert resp.json()["detail"] == "amount_not_editable"
-    assert row.amount == Decimal("1")
-    assert not session.committed
+    assert session.deleted == []
+
+
+def _debt(**kw):
+    base = dict(
+        id=uuid.uuid4(), total_amount=Decimal("100000"), email_sender="card@bank.co",
+        email_linked_at=OCCURRED - timedelta(days=30),
+    )
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+class _DebtSession(_FakeSession):
+    """First SELECT returns the movement, the next ones its debt."""
+
+    def __init__(self, row, debt):
+        super().__init__(row)
+        self.debt = debt
+        self.calls = 0
+
+    async def execute(self, _stmt):
+        self.calls += 1
+        return _Result(self.row if self.calls == 1 else self.debt)
+
+
+def _debt_client(row, debt) -> TestClient:
+    session = _DebtSession(row, debt)
+    app = FastAPI()
+    app.include_router(transactions.router)
+    app.dependency_overrides[deps.get_current_user] = lambda: SimpleNamespace(id=uuid.uuid4())
+    app.dependency_overrides[deps.get_db] = lambda: session
+    return TestClient(app)
+
+
+def test_card_purchase_amount_fix_moves_the_card_balance() -> None:
+    debt = _debt()
+    row = _tx("card")
+    row.amount, row.debt_id = Decimal("20000"), debt.id
+    resp = _debt_client(row, debt).patch(f"/transactions/{row.id}", json={"amount": "25000"})
+    assert resp.status_code == 200
+    assert debt.total_amount == Decimal("105000")
+
+
+def test_card_purchase_before_the_link_leaves_the_balance() -> None:
+    debt = _debt(email_linked_at=OCCURRED + timedelta(days=1))
+    row = _tx("card")
+    row.amount, row.debt_id = Decimal("20000"), debt.id
+    _debt_client(row, debt).patch(f"/transactions/{row.id}", json={"amount": "25000"})
+    assert debt.total_amount == Decimal("100000")
+
+
+def test_manual_debt_payment_amount_fix_lowers_the_debt() -> None:
+    debt = _debt(email_sender=None, email_linked_at=None)
+    row = _tx("davivienda")
+    row.amount, row.debt_id, row.category = Decimal("50000"), debt.id, "debt_payment"
+    _debt_client(row, debt).patch(f"/transactions/{row.id}", json={"amount": "60000"})
+    assert debt.total_amount == Decimal("90000")
 
 
 # --- shared expenses ---
