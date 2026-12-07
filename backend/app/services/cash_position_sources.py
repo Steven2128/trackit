@@ -302,14 +302,16 @@ def planned_obligations(
             recorded = _recorded(records, due, planned=p.id)
             paid = max(checked, recorded)
             amount, status = p.amount, AmountStatus.confirmed
-            if getattr(p, "amount_varies", False):
-                # A bill that changes every time is never guessed: the
-                # typed amount, else what was paid toward it (that was the
-                # bill), else the last known one while asking for it.
-                entered = _entered(amounts, due, planned=p.id)
-                if entered is not None:
-                    amount = entered
-                elif recorded > 0:
+            # A typed amount wins for any payment (a fixed plan whose price
+            # went up keeps last month's at the old price).
+            entered = _entered(amounts, due, planned=p.id)
+            if entered is not None:
+                amount = entered
+            elif getattr(p, "amount_varies", False):
+                # A bill that changes every time is never guessed: what was
+                # paid toward it (that was the bill), else the last known
+                # one while asking for it.
+                if recorded > 0:
                     amount = recorded
                 elif not checked:
                     status = AmountStatus.to_enter

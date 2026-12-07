@@ -453,6 +453,20 @@ def test_typed_amount_replaces_the_last_known_one() -> None:
     assert [(o.amount, o.status) for o in out] == [(Decimal("158220"), AmountStatus.confirmed)]
 
 
+def test_typed_amount_also_applies_to_a_fixed_payment() -> None:
+    # The phone plan went up to 39.990; November stays at the 30.990 paid.
+    from datetime import datetime, timezone
+    phone = _pp("Plan Tigo", "39990", 21)
+    phone.created_at = datetime(2026, 10, 1, tzinfo=timezone.utc)
+    typed = [AmountEntry(date(2026, 11, 21), Decimal("30990"), planned_payment_id=phone.id)]
+    records = [PaymentRecord(date(2026, 11, 21), Decimal("30990"), planned_payment_id=phone.id)]
+    out = planned_obligations(
+        [phone], today=date(2026, 12, 7), horizon_end=date(2026, 12, 31),
+        records=records, amounts=typed,
+    )
+    assert [(o.name, o.amount) for o in out] == [("Plan Tigo (21/12)", Decimal("39990"))]
+
+
 def test_what_was_paid_toward_a_varying_bill_is_its_amount() -> None:
     # Paid 60.000 for November's gas without typing the bill: it's settled,
     # not overdue for the last known 80.000.
