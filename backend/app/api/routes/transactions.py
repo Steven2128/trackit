@@ -134,11 +134,10 @@ async def list_transactions(
     filters = [Transaction.user_id == current_user.id]
     search = _search_filter(q, q_categories)
     if search is not None:
-        # A search looks through every month unless one is asked for.
         filters.append(search)
-        if month is not None:
-            filters.extend(month_filter(month))
-    else:
+    # A search or a debt's movement list looks through every month unless one
+    # is asked for; the plain list defaults to the current month.
+    if month is not None or (search is None and debt_id is None):
         filters.extend(month_filter(month))
     if category == UNCATEGORIZED:
         filters.append(Transaction.category.is_(None))

@@ -65,3 +65,17 @@ def test_matched_categories_are_included() -> None:
 
 def test_blank_search_adds_nothing() -> None:
     assert "translate(" not in _sql(q="   ")
+
+
+def test_debt_movements_span_every_month() -> None:
+    sql = _sql(debt_id=str(uuid.uuid4()))
+    assert "transactions.debt_id =" in sql
+    assert "occurred_at >=" not in sql
+
+
+def test_debt_movements_respect_an_explicit_month() -> None:
+    assert "occurred_at >=" in _sql(debt_id=str(uuid.uuid4()), month="2026-11")
+
+
+def test_plain_list_defaults_to_current_month() -> None:
+    assert "occurred_at >=" in _sql()
