@@ -106,3 +106,68 @@ def test_balance_is_the_statement_total_plus_what_happened_after_the_cutoff() ->
     ]
     assert balance_after(Decimal("915066.17"), later) == Decimal("182635.34")
     assert balance_after(Decimal("100"), [(TransactionType.credit, Decimal("500"))]) == 0
+
+
+# Layout since the December 2026 statement (personal data removed).
+TEXT_V2 = """Extracto de tarjeta de crédito
+Producto emitido por Davivienda S.A.
+NOMBRE
+Periodo de Tu cupo Estado: Activo
+facturación
+Paga antes del 11 nov 2026 Utilizado Total
+20 dic 2026 10 dic 2026 $2.857.026,17 $3.300.000
+Opciones de pago
+Pago alternativo* Pago mínimo Pago deuda total
+$477.374,90 $1.591.249,67 $2.857.026,17
+Capital facturado del periodo +$1.571.894,84 Consumos del periodo $2.680.036,00
+Saldo periodo anterior $9.305,33 Pasa tu cashback a RappiCuenta
+Transacciones
+Fecha Descripción Valor Capital Cuotas Capital Tasa Intereses
+2026-09-11 MERCADO $219.703,00 $29.425,50 3 de 6 $88.276,50 0,00% M.V. $0,00
+PAGO*MERCADOLI 0,00% E.A.
+2026-11-12 RAPPI $21.400,00 $21.400,00 1 de 1 $0,00 0,00% M.V. $0,00
+0,00% E.A.
+2026-11-27 FUND POLITECN $2.355.000,00 $1.177.500,00 1 de 2 $1.177.500,00 2,16% M.V. $8.478,00
+GRANCOLO 29,23% E.A.
+2026-12-07 SR WOK GRAN $95.500,00 $95.500,00 1 de 1 $0,00 0,00% M.V. $0,00
+ESTACION N 0,00% E.A.
+Total $1.571.894,84 $8.478,00
+Abonos
+Fecha Descripción Valor transacción
+2026-11-23 PAGO BOTON DAVIPLATA $757.430,83
+Total $757.430,83
+Devoluciones
+Fecha Descripción Valor transacción
+Total $0,00
+"""
+
+
+def test_v2_header() -> None:
+    st = parse_statement_text(TEXT_V2)
+    assert st is not None
+    assert (st.period_start, st.period_end, st.due_date) == (
+        date(2026, 11, 11), date(2026, 12, 10), date(2026, 12, 20),
+    )
+    assert st.minimum_payment == Decimal("1591249.67")
+    assert st.total_payment == Decimal("2857026.17")
+    assert st.credit_limit == Decimal("3300000")
+
+
+def test_v2_rows_installments_and_payments() -> None:
+    st = parse_statement_text(TEXT_V2)
+    assert [(l.on, l.description, l.amount) for l in st.lines] == [
+        (date(2026, 9, 11), "MERCADO PAGO*MERCADOLI", Decimal("219703.00")),
+        (date(2026, 11, 12), "RAPPI", Decimal("21400.00")),
+        (date(2026, 11, 27), "FUND POLITECN GRANCOLO", Decimal("2355000.00")),
+        (date(2026, 12, 7), "SR WOK GRAN ESTACION N", Decimal("95500.00")),
+        (date(2026, 11, 23), "PAGO BOTON DAVIPLATA", Decimal("-757430.83")),
+    ]
+    tuition = st.lines[2]
+    assert (tuition.billed, tuition.installment, tuition.installments, tuition.pending) == (
+        Decimal("1177500.00"), 1, 2, Decimal("1177500.00"),
+    )
+    # 88.276,50 / 3 + 1.177.500 (last of 2)
+    assert st.next_installments == Decimal("1206925.50")
+    assert [p.description for p in st.purchases] == [
+        "RAPPI", "FUND POLITECN GRANCOLO", "SR WOK GRAN ESTACION N",
+    ]

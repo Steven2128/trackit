@@ -114,7 +114,7 @@ def parse_statement_text(text: str) -> CardStatement | None:
     """None when the text isn't a statement (no billing period)."""
     period_end = _date(_TO_RE.search(text))
     if period_end is None:
-        return None
+        return _parse_v2(text)
     statement = CardStatement(
         period_start=_date(_FROM_RE.search(text)),
         period_end=period_end,
@@ -147,6 +147,89 @@ def parse_statement_text(text: str) -> CardStatement | None:
                 installment=int(row.group("n")) if row.group("n") else None,
                 installments=int(row.group("of")) if row.group("of") else None,
                 pending=_co(row.group("pending")) if row.group("pending") else None,
+            )
+        )
+    return statement
+
+
+# --- Layout since the December 2026 statement --------------------------------
+# Page 1 header (boxes interleaved):
+#   "Periodo de Tu cupo Estado: Activo" / "facturación"
+#   "Paga antes del 11 nov 2026 Utilizado Total"
+#   "20 dic 2026 10 dic 2026 $2.857.026,17 $3.300.000"
+#   "Pago alternativo* Pago mínimo Pago deuda total"
+#   "$477.374,90 $1.591.249,67 $2.857.026,17"
+# The three dates are period start, due date and cut-off: whatever order they
+# come out in, the earliest is the start and the latest the due date.
+# Movements have no card column and every purchase carries its installments;
+# the description wraps onto the next line (before the "E.A." rate):
+#   "2026-11-27 FUND POLITECN $2.355.000,00 $1.177.500,00 1 de 2 $1.177.500,00 2,16% M.V. $8.478,00"
+#   "GRANCOLO 29,23% E.A."
+# Payments and refunds sit in their own "Abonos"/"Devoluciones" tables with a
+# single positive amount: "2026-11-23 PAGO BOTON DAVIPLATA $757.430,83".
+
+_V2_HEADER_END = re.compile(r"Opciones de pago|Transacciones", re.IGNORECASE)
+_V2_DATE = re.compile(_DATE, re.IGNORECASE)
+_V2_OPTIONS_RE = re.compile(
+    rf"Pago\s+m.nimo\s+Pago\s+deuda\s+total\s*\n\s*\$({_AMOUNT})\s+\$({_AMOUNT})\s+\$({_AMOUNT})",
+    re.IGNORECASE,
+)
+_V2_LIMIT_RE = re.compile(
+    rf"\d{{4}}\s+\${_AMOUNT}\s+\$(\d{{1,3}}(?:\.\d{{3}})*(?:,\d{{2}})?)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_V2_ROW_RE = re.compile(
+    rf"^(?P<date>\d{{4}}-\d{{2}}-\d{{2}})\s+(?P<desc>.*?)\s*\$(?P<amount>{_AMOUNT})\s+"
+    rf"\$(?P<billed>{_AMOUNT})\s+(?P<n>\d+)\s+de\s+(?P<of>\d+)\s+\$(?P<pending>{_AMOUNT})"
+)
+_V2_CREDIT_RE = re.compile(rf"^(?P<date>\d{{4}}-\d{{2}}-\d{{2}})\s+(?P<desc>.+?)\s+\$(?P<amount>{_AMOUNT})$")
+_V2_WRAP_TAIL = re.compile(r"\s*-?\d+,\d+%\s*E\.A\.\s*$", re.IGNORECASE)
+
+
+def _parse_v2(text: str) -> CardStatement | None:
+    header_end = _V2_HEADER_END.search(text)
+    header = text[: header_end.start()] if header_end else text
+    dates = sorted(d for d in (_date(m) for m in _V2_DATE.finditer(header)) if d is not None)
+    if len(dates) != 3:
+        return None
+    period_start, period_end, due_date = dates
+    options = _V2_OPTIONS_RE.search(text)
+    limit = _V2_LIMIT_RE.search(header)
+    statement = CardStatement(
+        period_start=period_start,
+        period_end=period_end,
+        minimum_payment=_co(options.group(2)) if options else None,
+        total_payment=_co(options.group(3)) if options else None,
+        due_date=due_date,
+        credit_limit=_co(limit.group(1)) if limit else None,
+    )
+    lines = [line.strip() for line in text.splitlines()]
+    for i, line in enumerate(lines):
+        row = _V2_ROW_RE.match(line)
+        credit = None if row else _V2_CREDIT_RE.match(line)
+        match = row or credit
+        if match is None:
+            continue
+        try:
+            on = date.fromisoformat(match.group("date"))
+        except ValueError:
+            continue
+        description = match.group("desc").strip()
+        if row is not None and i + 1 < len(lines):
+            tail = _V2_WRAP_TAIL.sub("", lines[i + 1]).strip()
+            if tail and not _V2_ROW_RE.match(lines[i + 1]) and not _V2_CREDIT_RE.match(lines[i + 1]):
+                description = f"{description} {tail}".strip()
+        amount = _co(match.group("amount"))
+        statement.lines.append(
+            StatementLine(
+                index=len(statement.lines),
+                on=on,
+                description=description,
+                amount=amount if row else -abs(amount),
+                billed=_co(row.group("billed")) if row else None,
+                installment=int(row.group("n")) if row else None,
+                installments=int(row.group("of")) if row else None,
+                pending=_co(row.group("pending")) if row else None,
             )
         )
     return statement
