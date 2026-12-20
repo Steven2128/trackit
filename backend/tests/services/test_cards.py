@@ -8,6 +8,7 @@ from app.services.cards import (
     add_month,
     current_card_payment,
     installment_plans,
+    next_interest,
     statement_totals,
 )
 
@@ -40,6 +41,20 @@ def test_installment_plans_running_first_and_what_the_next_statement_bills() -> 
         ("MERCADO PAGO*MERCADOLI", 2, 3, 1, Decimal("19933.34")),
         ("VIEJA", 3, 3, 0, Decimal("0")),  # finished: last, nothing more to bill
     ]
+
+
+def test_next_interest_is_a_month_of_each_rate_on_the_capital_left() -> None:
+    lines = [
+        # December 2026 statement: only the tuition carries interest.
+        SimpleNamespace(**vars(_line(date(2026, 11, 27), "FUND POLITECN", "2355000", "1177500", 1, 2, "1177500")),
+                        monthly_rate=Decimal("2.16")),
+        SimpleNamespace(**vars(_line(date(2026, 9, 11), "MERCADO PAGO", "219703", "29425.50", 3, 6, "88276.50")),
+                        monthly_rate=Decimal("0")),
+        SimpleNamespace(**vars(_line(date(2026, 12, 7), "SR WOK", "95500", "95500", 1, 1, "0")),
+                        monthly_rate=Decimal("2.16")),
+    ]
+    assert next_interest(lines) == Decimal("25434.00")
+    assert next_interest(LINES) == Decimal("0")  # older layout: no rate printed
 
 
 def test_statement_totals_split_purchases_of_the_period_and_payments() -> None:

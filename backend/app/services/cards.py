@@ -20,6 +20,7 @@ class LineLike(Protocol):
     installment: int | None
     installments: int | None
     pending: Decimal | None
+    monthly_rate: Decimal | None
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class InstallmentPlan:
     pending: Decimal
     next_amount: Decimal
     remaining: int
+    monthly_rate: Decimal | None = None
 
 
 def add_month(d: date) -> date:
@@ -61,9 +63,26 @@ def installment_plans(lines: Sequence[LineLike]) -> list[InstallmentPlan]:
                 pending=pending,
                 next_amount=next_amount,
                 remaining=remaining,
+                monthly_rate=getattr(line, "monthly_rate", None),
             )
         )
     return sorted(plans, key=lambda p: (p.remaining == 0, -p.pending))
+
+
+def next_interest(lines: Sequence[LineLike]) -> Decimal:
+    """Interest the next statement will likely charge: a month of each
+    purchase's rate on the capital still to bill. An estimate — the bank
+    counts days and charges on what's unpaid; lines whose statement didn't
+    print a rate (layouts before December 2026) count as 0%."""
+    total = sum(
+        (
+            (line.pending or ZERO) * rate / 100
+            for line in lines
+            if (rate := getattr(line, "monthly_rate", None)) and (line.pending or ZERO) > 0
+        ),
+        ZERO,
+    )
+    return total.quantize(Decimal("0.01"))
 
 
 def statement_totals(lines: Sequence[LineLike], period_start: date | None) -> tuple[Decimal, Decimal]:

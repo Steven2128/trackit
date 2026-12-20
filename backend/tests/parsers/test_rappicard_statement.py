@@ -166,6 +166,9 @@ def test_v2_rows_installments_and_payments() -> None:
     assert (tuition.billed, tuition.installment, tuition.installments, tuition.pending) == (
         Decimal("1177500.00"), 1, 2, Decimal("1177500.00"),
     )
+    assert [l.monthly_rate for l in st.lines] == [
+        Decimal("0.00"), Decimal("0.00"), Decimal("2.16"), Decimal("0.00"), None,
+    ]
     # 88.276,50 / 3 + 1.177.500 (last of 2)
     assert st.next_installments == Decimal("1206925.50")
     assert [p.description for p in st.purchases] == [

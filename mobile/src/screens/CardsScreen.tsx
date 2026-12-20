@@ -230,6 +230,7 @@ function NextStatement({ card }: { card: CardOut }) {
                     <Text style={styles.meta}>
                       Compra de {formatCOP(p.amount)} del {shortDay(p.purchased_on)} · cuota{" "}
                       {p.installment + 1} de {p.installments}
+                      {Number(p.monthly_rate) > 0 ? ` · ${rate(p.monthly_rate)} M.V.` : ""}
                     </Text>
                   </View>
                   <MoneyText value={p.next_amount} size="sm" style={{ color: colors.textSecondary }} />
@@ -242,8 +243,18 @@ function NextStatement({ card }: { card: CardOut }) {
           <MoneyText value={card.next_installments} size="md" />
         </Row>
       )}
+      {Number(card.next_interest) > 0 ? (
+        <Row label="Intereses (aprox.)">
+          <MoneyText value={card.next_interest} size="md" />
+        </Row>
+      ) : null}
     </View>
   );
+}
+
+/** "2.1600" → "2,16%". */
+function rate(value: string | null): string {
+  return `${Number(value).toLocaleString("es-CO", { maximumFractionDigits: 2 })}%`;
 }
 
 function PlanRow({ plan, from }: { plan: InstallmentPlan; from: string | null }) {

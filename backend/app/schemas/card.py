@@ -25,6 +25,7 @@ class InstallmentPlanOut(BaseModel):
     pending: Decimal  # capital still to bill
     next_amount: Decimal  # what the next statement bills (0 = finished)
     remaining: int  # installments left after the last statement
+    monthly_rate: Decimal | None = None  # % M.V.; None if the statement didn't say
 
 
 class StatementSummaryOut(BaseModel):
@@ -71,6 +72,8 @@ class CardOut(BaseModel):
     purchases_since_cutoff: list[CardPurchaseOut]
     purchases_since_cutoff_total: Decimal
     next_installments: Decimal
+    # A month of interest on the capital still in installments (approximate).
+    next_interest: Decimal
     next_statement_estimate: Decimal
     installment_plans: list[InstallmentPlanOut]
     statements: list[StatementSummaryOut]

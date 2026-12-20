@@ -113,6 +113,7 @@ async def save_statement(db: AsyncSession, debt: Debt, statement: CardStatement)
                 installment=line.installment,
                 installments=line.installments,
                 pending=line.pending,
+                monthly_rate=line.monthly_rate,
             )
         )
     return saved

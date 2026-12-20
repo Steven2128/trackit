@@ -37,7 +37,7 @@ from app.services.card_statement import (
     is_card_payment,
 )
 from app.services.email_sync import load_user_rules
-from app.services.cards import add_month, installment_plans, statement_totals
+from app.services.cards import add_month, installment_plans, next_interest, statement_totals
 
 router = APIRouter(prefix="/cards", tags=["cards"])
 
@@ -141,6 +141,8 @@ async def list_cards(current_user: CurrentUser, db: DbSession) -> list[CardOut]:
         )
         bought = sum((m.amount for m in purchases), ZERO)
         installments = d.next_installments or ZERO
+        latest_lines = lines_by_statement[latest.id] if latest else []
+        interest = next_interest(latest_lines)
         limit = latest.credit_limit if latest else None
         # The cut-off is the day before the first instant of the new cycle.
         cutoff = latest.period_end if latest else (
@@ -171,11 +173,9 @@ async def list_cards(current_user: CurrentUser, db: DbSession) -> list[CardOut]:
                 ],
                 purchases_since_cutoff_total=bought,
                 next_installments=installments,
-                next_statement_estimate=bought + installments,
-                installment_plans=[
-                    InstallmentPlanOut(**vars(p))
-                    for p in installment_plans(lines_by_statement[latest.id] if latest else [])
-                ],
+                next_interest=interest,
+                next_statement_estimate=bought + installments + interest,
+                installment_plans=[InstallmentPlanOut(**vars(p)) for p in installment_plans(latest_lines)],
                 statements=[_summary(s, lines_by_statement[s.id]) for s in own],
             )
         )

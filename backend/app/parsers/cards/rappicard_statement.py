@@ -62,6 +62,9 @@ class StatementLine:
     # False for lines that only carry an installment of something older (a
     # deferred balance): never inserted as a purchase.
     purchase: bool = True
+    # Monthly interest rate in percent ("2,16% M.V." → 2.16); only the
+    # December 2026 layout prints it.
+    monthly_rate: Decimal | None = None
 
     @property
     def next_installment(self) -> Decimal:
@@ -181,6 +184,7 @@ _V2_LIMIT_RE = re.compile(
 _V2_ROW_RE = re.compile(
     rf"^(?P<date>\d{{4}}-\d{{2}}-\d{{2}})\s+(?P<desc>.*?)\s*\$(?P<amount>{_AMOUNT})\s+"
     rf"\$(?P<billed>{_AMOUNT})\s+(?P<n>\d+)\s+de\s+(?P<of>\d+)\s+\$(?P<pending>{_AMOUNT})"
+    r"(?:\s+(?P<rate>\d{1,3}(?:,\d+)?)%\s*M\.V\.)?"
 )
 _V2_CREDIT_RE = re.compile(rf"^(?P<date>\d{{4}}-\d{{2}}-\d{{2}})\s+(?P<desc>.+?)\s+\$(?P<amount>{_AMOUNT})$")
 _V2_WRAP_TAIL = re.compile(r"\s*-?\d+,\d+%\s*E\.A\.\s*$", re.IGNORECASE)
@@ -230,6 +234,7 @@ def _parse_v2(text: str) -> CardStatement | None:
                 installment=int(row.group("n")) if row else None,
                 installments=int(row.group("of")) if row else None,
                 pending=_co(row.group("pending")) if row else None,
+                monthly_rate=_co(row.group("rate")) if row and row.group("rate") else None,
             )
         )
     return statement

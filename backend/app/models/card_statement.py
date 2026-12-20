@@ -72,6 +72,9 @@ class SavedStatementLine(Base):
     installment: Mapped[int | None] = mapped_column(Integer, nullable=True)
     installments: Mapped[int | None] = mapped_column(Integer, nullable=True)
     pending: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    # Monthly interest rate in percent ("2,16% M.V." → 2.16); None when the
+    # statement layout doesn't say (before December 2026).
+    monthly_rate: Mapped[Decimal | None] = mapped_column(Numeric(7, 4), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

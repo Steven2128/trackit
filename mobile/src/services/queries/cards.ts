@@ -23,6 +23,7 @@ export type InstallmentPlan = {
   pending: string; // capital still to bill
   next_amount: string; // what the next statement bills
   remaining: number;
+  monthly_rate: string | null; // % M.V.; null when the statement didn't say
 };
 
 export type StatementSummary = {
@@ -65,6 +66,7 @@ export type CardOut = {
   purchases_since_cutoff: CardPurchase[];
   purchases_since_cutoff_total: string;
   next_installments: string;
+  next_interest: string; // a month of interest on the capital in installments (approx.)
   next_statement_estimate: string;
   installment_plans: InstallmentPlan[];
   statements: StatementSummary[];
