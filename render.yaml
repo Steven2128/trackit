@@ -37,6 +37,8 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
       - key: MOBILE_RETURN_SCHEME
         value: trackit
       # The web client's origin; OAuth only sends tokens back to these.

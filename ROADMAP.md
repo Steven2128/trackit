@@ -72,7 +72,8 @@ Stack: FastAPI + PostgreSQL (backend) · React Native + Expo (mobile) · Gmail O
 
 - [x] Push notifications — tabla `push_tokens` (registro vía `POST /notifications/token` post-login en mobile con `expo-notifications`) + job diario 8am (`send_push_alerts_job`): presupuestos al 80/100%, vencimientos ≤3 días y gasto inusual, con dedupe por periodo en `notification_logs` (una alerta suena una vez por mes/vencimiento, no todos los días). Envío vía Expo Push API (`app/services/push_sender.py`); tokens muertos (`DeviceNotRegistered`) se purgan solos. Nota: en Expo Go (SDK 53+) push remoto no funciona — requiere development build; el registro falla silencioso en dev.
 - [x] Cliente web — la app Expo exportada al navegador (static site `trackit-web` en Render), login y conexión de Gmail por redirect con `return_url` en allowlist; storage/alertas con shims web, sin push en web (ADR-009)
-- [ ] Análisis de patrones con IA (Claude API)
+- [x] Coach financiero (Claude API): chat en la app (`/coach/chat`, pantalla Coach) con snapshot de tus datos y 3 botones (¿Puedo comprar esto?, Check-in de la quincena, ¿Me pasé?). Requiere `ANTHROPIC_API_KEY` en Render.
+- [ ] Análisis de patrones con IA proactivo (alertas/insights sin preguntar)
 - [x] Parser Davivienda (cuenta de nómina desde 2026-09): compras, PSE, abonos, transferencias a llave → Nequi pareadas (ver PARSERS.md)
 - [x] Tarjetas de crédito conectadas por email, con remitente configurable desde la app (RappiCard primero): compras = gasto + suben la deuda, pagos bajan la deuda y su débito bancario pasa a `debt_payment`, el extracto actualiza mínimo y fecha límite (ver PARSERS.md)
 - [x] Destino de un pago de deuda (2026-11-08): en "Editar movimiento", un débito marcado "Pago de deuda" se apunta a una deuda cargada a mano (`PATCH /transactions/{id}` con `debt_id`) y le baja el saldo; cambiarlo o quitarlo se lo devuelve. Las tarjetas leídas por email no se ofrecen: su email de pago ya baja la deuda.

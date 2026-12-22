@@ -12,6 +12,7 @@ from app.api.routes import (
     auth,
     budgets,
     cards,
+    coach,
     contacts,
     cron,
     dashboard,
@@ -124,6 +125,7 @@ def create_app() -> FastAPI:
     app.include_router(subscriptions.router)
     app.include_router(goals.router)
     app.include_router(plan.router)
+    app.include_router(coach.router)
     app.include_router(insights.router)
     app.include_router(notifications.router)
     app.include_router(cron.router)

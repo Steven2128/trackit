@@ -9,7 +9,7 @@ import { pageStyle } from "../theme/layout";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 type Target =
-  "Subscriptions" | "Cards" | "Plan" | "Goals" | "NetWorth" | "Profile";
+  "Subscriptions" | "Cards" | "Plan" | "Goals" | "Coach" | "NetWorth" | "Profile";
 
 const SECTIONS: {
   key: string;
@@ -49,6 +49,12 @@ const SECTIONS: {
         label: "Metas de ahorro",
         hint: "Cuánto apartar para llegar",
         icon: "flag-outline",
+      },
+      {
+        to: "Coach",
+        label: "Coach financiero",
+        hint: "Preguntale lo que sea a tu plata",
+        icon: "chatbubbles-outline",
       },
       {
         to: "NetWorth",

@@ -13,6 +13,7 @@ import BudgetsScreen from "../screens/BudgetsScreen";
 import CardsScreen from "../screens/CardsScreen";
 import DashboardScreen from "../screens/DashboardScreen";
 import DebtTrackerScreen from "../screens/DebtTrackerScreen";
+import CoachScreen from "../screens/CoachScreen";
 import GoalsScreen from "../screens/GoalsScreen";
 import MoreScreen from "../screens/MoreScreen";
 import NetWorthScreen from "../screens/NetWorthScreen";
@@ -42,6 +43,7 @@ export type AppTabParamList = {
   Cards: undefined;
   Plan: undefined;
   Goals: undefined;
+  Coach: undefined;
   NetWorth: undefined;
   Profile: undefined;
 };
@@ -58,13 +60,14 @@ const TAB_ICONS: Record<keyof AppTabParamList, { active: IconName; inactive: Ico
   Cards: { active: "card", inactive: "card-outline" },
   Plan: { active: "map", inactive: "map-outline" },
   Goals: { active: "flag", inactive: "flag-outline" },
+  Coach: { active: "chatbubbles", inactive: "chatbubbles-outline" },
   NetWorth: { active: "wallet", inactive: "wallet-outline" },
   Profile: { active: "person-circle", inactive: "person-circle-outline" },
 };
 
-const PLANNING_TABS = new Set<string>(["Plan", "Goals", "NetWorth"]);
+const PLANNING_TABS = new Set<string>(["Plan", "Goals", "Coach", "NetWorth"]);
 // No button in the phone bottom bar: reached through "Más".
-const SECONDARY_TABS = new Set<string>(["Subscriptions", "Cards", "Plan", "Goals", "NetWorth", "Profile"]);
+const SECONDARY_TABS = new Set<string>(["Subscriptions", "Cards", "Plan", "Goals", "Coach", "NetWorth", "Profile"]);
 // Not in the sidebar's main list (Profile is pinned at its bottom instead).
 const SIDEBAR_SKIP = new Set<string>(["More", "Profile"]);
 
@@ -411,6 +414,7 @@ export default function AppStack() {
       <Tab.Screen name="Cards" component={CardsScreen} options={{ title: "Tarjetas" }} />
       <Tab.Screen name="Plan" component={PlanScreen} options={{ title: "Plan del mes" }} />
       <Tab.Screen name="Goals" component={GoalsScreen} options={{ title: "Metas de ahorro" }} />
+      <Tab.Screen name="Coach" component={CoachScreen} options={{ title: "Coach financiero" }} />
       <Tab.Screen name="NetWorth" component={NetWorthScreen} options={{ title: "Patrimonio" }} />
       <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: "Perfil" }} />
     </Tab.Navigator>

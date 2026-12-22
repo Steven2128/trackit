@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     cron_secret: str = Field(default="")
 
     resend_api_key: str = Field(default="")
+
+    # Financial coach (Claude API). Empty key = the coach endpoint answers 503.
+    anthropic_api_key: str = Field(default="")
+    coach_model: str = Field(default="claude-opus-5-5")
     weekly_summary_from_email: str = Field(default="TrackIt <onboarding@resend.dev>")
     weekly_summary_enabled: bool = Field(default=True)
     weekly_summary_day_of_week: str = Field(default="mon")
