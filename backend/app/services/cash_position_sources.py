@@ -47,6 +47,9 @@ RECEIVED_DAYS_AFTER = 4
 RECEIVED_MIN_SHARE = Decimal("0.90")
 # Only deposits expected this far back are still awaited (late), not lost.
 LATE_LOOKBACK_DAYS = 5
+# A bill whose amount changes every time is asked for from this day of the
+# month it falls due (the utilities' bills come out around then).
+ASK_AMOUNT_FROM_DAY = 7
 # How far back the route loads card payments and payment records.
 STATEMENT_WINDOW_DAYS = 35
 
@@ -319,7 +322,13 @@ def planned_obligations(
                 if recorded > 0:
                     amount = recorded
                 elif not checked:
-                    status = AmountStatus.to_enter
+                    # The bill isn't out before the 7th: until then the last
+                    # amount stays reserved as an estimate, without asking.
+                    # Never later than its own due date.
+                    ask_from = min(date(due.year, due.month, ASK_AMOUNT_FROM_DAY), due)
+                    status = (
+                        AmountStatus.to_enter if today >= ask_from else AmountStatus.estimated
+                    )
             # Past due this month and not fully paid: still owed (overdue).
             if due < today and paid >= amount:
                 continue

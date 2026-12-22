@@ -457,9 +457,38 @@ def test_water_skips_its_off_month_and_utilities_are_estimates() -> None:
     assert "Agua (7/12)" not in by_name
     assert "Agua (7/1)" in by_name
     assert {"Luz (7/12)", "Luz (7/1)"} <= set(by_name)
-    assert by_name["Luz (7/12)"].status == AmountStatus.to_enter
+    # 20-Nov: December's bills aren't out yet — reserved, not asked for.
+    assert by_name["Luz (7/12)"].status == AmountStatus.estimated
     assert by_name["Luz (7/12)"].amount == Decimal("97850")  # last known, reserved
     assert by_name["Arriendo (24/11)"].status == AmountStatus.confirmed
+
+
+def test_variable_bills_are_asked_for_from_the_7th() -> None:
+    power = _pp("Luz", "97850", 7)
+    power.every_months, power.first_month, power.amount_varies = 1, None, True
+    gas = _pp("Gas", "17000", 24)
+    gas.every_months, gas.first_month, gas.amount_varies = 1, None, True
+
+    def status(p, today, due):
+        out = planned_obligations([p], today=today, horizon_end=date(2027, 1, 31))
+        return next(o.status for o in out if o.due == due)
+
+    # Due on the 7th: asked once the 7th comes, never before.
+    assert status(power, date(2026, 12, 22), date(2027, 1, 7)) == AmountStatus.estimated
+    assert status(power, date(2027, 1, 6), date(2027, 1, 7)) == AmountStatus.estimated
+    assert status(power, date(2027, 1, 7), date(2027, 1, 7)) == AmountStatus.to_enter
+    # Due later in the month: asked from the 7th of that month.
+    assert status(gas, date(2027, 1, 6), date(2027, 1, 24)) == AmountStatus.estimated
+    assert status(gas, date(2027, 1, 7), date(2027, 1, 24)) == AmountStatus.to_enter
+    # Last month's bill still unpaid: asked right away.
+    assert status(power, date(2026, 12, 22), date(2026, 12, 7)) == AmountStatus.to_enter
+
+
+def test_bill_due_before_the_7th_is_asked_on_its_due_date() -> None:
+    water = _pp("Agua", "105930", 5)
+    water.every_months, water.first_month, water.amount_varies = 1, None, True
+    out = planned_obligations([water], today=date(2027, 1, 5), horizon_end=date(2027, 1, 31))
+    assert next(o.status for o in out if o.due == date(2027, 1, 5)) == AmountStatus.to_enter
 
 
 def test_typed_amount_replaces_the_last_known_one() -> None:
