@@ -186,7 +186,7 @@ def test_next_statement_is_one_estimated_payment_from_purchases_since_the_cut() 
     )
     assert [(o.name, o.due, o.amount, o.status) for o in obs] == [
         ("Próximo extracto RappiCard", date(2026, 12, 20), Decimal("109358.84"),
-         AmountStatus.to_enter),
+         AmountStatus.estimated),
         ("Mínimo RappiCard", date(2026, 11, 20), Decimal("757430.83"), AmountStatus.confirmed),
     ]
     # Past this statement's date and the next one hasn't arrived: only the estimate.

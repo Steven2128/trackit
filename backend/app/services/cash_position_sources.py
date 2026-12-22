@@ -370,8 +370,9 @@ def _next_statement(
         f"Próximo extracto {d.bank_name}",
         due,
         entered if entered is not None else amount,
-        # Until the statement comes, the user types what it asks for.
-        status=AmountStatus.confirmed if entered is not None else AmountStatus.to_enter,
+        # Until the statement email arrives (the sync reads it on its own),
+        # the estimate stands; the user can still type the real amount.
+        status=AmountStatus.confirmed if entered is not None else AmountStatus.estimated,
         paid=_recorded(records, due, debt=d.id),
         ref=f"debt:{d.id}:{due}",
     )
