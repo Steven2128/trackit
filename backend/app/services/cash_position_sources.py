@@ -211,7 +211,12 @@ def expected_incomes(
         for ci, c in enumerate(credits):
             near = earliest <= c.on <= on + timedelta(days=RECEIVED_DAYS_AFTER)
             gap = abs(c.amount - src.amount) / src.amount
-            if near and gap <= 1 - RECEIVED_MIN_SHARE:
+            # A bigger deposit still confirms it: the payroll can come in one
+            # transfer together with a one-off (quinquenio, prima). Treating
+            # an income as received only ever lowers "free", never raises it;
+            # exact amounts pair first (the sort by gap), so a big deposit
+            # only takes what no closer one claimed.
+            if near and c.amount >= src.amount * RECEIVED_MIN_SHARE:
                 pairs.append((gap, abs((c.on - on).days), ei, ci))
     received: set[int] = set()
     used: set[int] = set()

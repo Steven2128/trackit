@@ -65,6 +65,25 @@ def test_weekend_payday_arrives_on_friday_and_counts_as_received() -> None:
     assert out == []
 
 
+def test_payroll_paid_together_with_a_one_off_counts_as_received() -> None:
+    """The real case: the 20-Dec payroll (a Sunday) came on Friday the 18th in
+    one 2.887.453 transfer with the quinquenio. It must not be awaited again."""
+    credits = [Credit(date(2026, 12, 18), Decimal("2887453"))]
+    out = expected_incomes([Q20], credits, date(2026, 12, 22), date(2027, 1, 20))
+    assert [i.on for i in out] == [date(2027, 1, 20)]
+
+
+def test_a_closer_deposit_claims_the_income_before_a_bigger_one() -> None:
+    credits = [
+        Credit(date(2026, 12, 18), Decimal("2887453")),
+        Credit(date(2026, 12, 19), Decimal("1136548")),
+    ]
+    out = expected_incomes([Q20, Q5], credits, date(2026, 12, 22), date(2027, 1, 20))
+    # The exact 1.136.548 is the 20th's; the big one is then free to confirm
+    # nothing else near the 5th, so the January paydays are still expected.
+    assert [i.on for i in out] == [date(2027, 1, 5), date(2027, 1, 20)]
+
+
 def test_bonus_does_not_pass_for_the_payroll() -> None:
     """Only the bonus arrived: the payroll (7.5% bigger) is still expected
     and shows up as late, instead of being confirmed by the bonus."""
