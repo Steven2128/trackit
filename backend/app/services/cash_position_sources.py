@@ -27,10 +27,11 @@ import calendar
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Protocol, Sequence
+from typing import Mapping, Protocol, Sequence
 
 from app.services.cash_position import (
     AmountStatus,
+    Essential,
     ExpectedIncome,
     Hold,
     Obligation,
@@ -38,6 +39,7 @@ from app.services.cash_position import (
     fortnight_bounds,
     payday,
 )
+from app.services.daily_allowance import ESSENTIAL_CATEGORIES
 
 ZERO = Decimal("0")
 # A deposit counts as the expected one if it lands this close to its day
@@ -523,6 +525,23 @@ def held_by_line(
     return out
 
 
+def essentials_from_budgets(
+    limits: Mapping[str, Decimal], spent_this_fortnight: Mapping[str, Decimal]
+) -> tuple[Essential, ...]:
+    """The basics to keep apart: the user's own monthly budget for groceries,
+    food and transport, halved per fortnight. A basic with no budget isn't
+    invented (nothing is reserved for it)."""
+    return tuple(
+        Essential(
+            category,
+            (limits[category] / 2).quantize(Decimal("1")),
+            spent_this_fortnight.get(category, ZERO),
+        )
+        for category in ESSENTIAL_CATEGORIES
+        if category in limits
+    )
+
+
 def build_inputs(
     *,
     today: date,
@@ -538,6 +557,7 @@ def build_inputs(
     records: Sequence[PaymentRecord] = (),
     card_purchases: Sequence[CardPurchase] = (),
     amounts: Sequence[AmountEntry] = (),
+    essentials: Sequence[Essential] = (),
 ) -> PositionInputs:
     return PositionInputs(
         today=today,
@@ -551,5 +571,6 @@ def build_inputs(
                 debts, debt_payments, today, horizon_end, records, card_purchases, amounts
             ),
         ),
+        essentials=tuple(essentials),
         pay_due_on_payday=pay_due_on_payday,
     )

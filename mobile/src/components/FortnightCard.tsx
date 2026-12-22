@@ -12,6 +12,7 @@ import {
   type PositionWindow,
 } from "../services/queries/cashPosition";
 import { colors } from "../theme/colors";
+import { formatCOP } from "../utils/currency";
 import { formatIsoDay } from "../utils/dates";
 import MoneyText from "./MoneyText";
 import ObligationAmountSheet from "./ObligationAmountSheet";
@@ -49,6 +50,7 @@ export default function FortnightCard() {
   return (
     <View style={styles.card}>
       <Header data={data} />
+      <Allowance data={data} />
       <Progress data={data} />
       <AskAmounts data={data} onType={setTyping} />
       {data.windows.map((w, i) =>
@@ -114,6 +116,41 @@ function Header({ data }: { data: CashPosition }) {
         </Text>
       ) : null}
     </>
+  );
+}
+
+/** What today can take without eating into the next days, and a warning once
+ *  the treats of the day are over it. */
+function Allowance({ data }: { data: CashPosition }) {
+  const a = data.allowance;
+  if (!a) return null;
+  const perDay = Number(a.per_day);
+  const left = Number(a.left_today);
+  const spent = Number(a.spent_today);
+  const payday = formatIsoDay(a.next_payday);
+  const noRoom = perDay === 0 && !a.over;
+  const tone = a.over ? colors.danger : noRoom ? colors.warning : colors.success;
+  const soft = a.over ? colors.dangerSoft : noRoom ? colors.warningSoft : colors.successSoft;
+  return (
+    <View style={[styles.allow, { backgroundColor: soft }]}>
+      <Text style={[styles.allowTitle, { color: tone }]}>
+        {a.over
+          ? "Hoy ya te pasaste por"
+          : noRoom
+            ? "Hoy no hay margen para gastos extra"
+            : "Hoy podés gastar sin pasarte"}
+      </Text>
+      {noRoom ? null : <MoneyText value={a.over ? -left : left} size="lg" style={{ color: tone }} />}
+      <Text style={styles.allowMeta}>
+        {noRoom
+          ? `Todo lo libre está apartado hasta el ${payday}.`
+          : a.over
+            ? `Tu parte del día era ~${formatCOP(perDay)} y gastaste ${formatCOP(spent)}. Lo que te pasás sale de los próximos días.`
+            : `~${formatCOP(perDay)} por día hasta el ${payday} (${a.days_left} ${a.days_left === 1 ? "día" : "días"})${
+                spent > 0 ? ` · ya gastaste ${formatCOP(spent)} hoy` : ""
+              }.`}
+      </Text>
+    </View>
   );
 }
 
@@ -399,6 +436,9 @@ const styles = StyleSheet.create({
   breakdown: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
   breakdownMoney: { color: colors.textSecondary, fontWeight: "600" },
   deficit: { color: colors.danger, fontSize: 12, marginTop: 6 },
+  allow: { marginTop: 12, borderRadius: 12, padding: 12, gap: 2 },
+  allowTitle: { fontSize: 13, fontWeight: "700" },
+  allowMeta: { color: colors.textSecondary, fontSize: 12 },
   progress: { marginTop: 12, gap: 6 },
   progressRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   progressLabel: { color: colors.textPrimary, fontSize: 13, fontWeight: "600" },

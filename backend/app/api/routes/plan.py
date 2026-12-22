@@ -7,25 +7,27 @@ Cash flow is computed on the fly like /dashboard — no persisted state.
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.time_utils import current_month_local, user_tz
 from app.models.account import AccountKind
+from app.models.budget import Budget
 from app.models.debt import Debt
 from app.models.fund_hold import FundHold
 from app.models.income_source import IncomeSource
 from app.models.obligation_amount import ObligationAmount
 from app.models.obligation_payment import ObligationPayment
 from app.models.planned_payment import PlannedPayment
-from app.models.transaction import Transaction, TransactionType
+from app.models.transaction import OWN_AMOUNT, Transaction, TransactionType
 from app.schemas.plan import (
     CashFlowResponse,
     CashPositionResponse,
+    DailyAllowanceOut,
     FundHoldIn,
     FundHoldOut,
     FundHoldUpdate,
@@ -45,7 +47,7 @@ from app.schemas.plan import (
     UpcomingPaymentOut,
 )
 from app.services.cash_flow import IncomeLike, PaymentLike, compute_cash_flow
-from app.services.cash_position import AmountStatus, compute_position
+from app.services.cash_position import AmountStatus, compute_position, fortnight_bounds
 from app.services.cash_position_sources import (
     STATEMENT_WINDOW_DAYS,
     AmountEntry,
@@ -55,11 +57,13 @@ from app.services.cash_position_sources import (
     PaymentRecord,
     build_inputs,
     default_horizon,
+    essentials_from_budgets,
     held_by_line,
     is_due_month,
     later_obligations,
     records_since,
 )
+from app.services.daily_allowance import ESSENTIAL_CATEGORIES, daily_allowance, is_discretionary
 from app.services.net_worth import keep_cash_reconciled, net_worth
 from app.services.partner_money import hold_name
 
@@ -364,6 +368,31 @@ async def cash_position(
             ).all()
         ]
 
+    # The basics to keep apart (groceries, food, transport): the user's own
+    # monthly budgets, halved per fortnight, minus what this fortnight took.
+    limits = {
+        b.category: b.monthly_limit
+        for b in (await db.execute(select(Budget).where(Budget.user_id == current_user.id)))
+        .scalars()
+        .all()
+        if b.category in ESSENTIAL_CATEGORIES
+    }
+    fortnight_start = datetime.combine(fortnight_bounds(today)[0], time.min, tz)
+    spent_this_fortnight = {
+        category: Decimal(total)
+        for category, total in (
+            await db.execute(
+                select(Transaction.category, func.coalesce(func.sum(OWN_AMOUNT), 0)).where(
+                    Transaction.user_id == current_user.id,
+                    Transaction.transaction_type == TransactionType.debit,
+                    Transaction.occurred_at >= fortnight_start,
+                    Transaction.category.in_(ESSENTIAL_CATEGORIES),
+                ).group_by(Transaction.category)
+            )
+        ).all()
+    }
+    spent_today = await _treats_spent_today(db, current_user.id, today, tz)
+
     inputs = build_inputs(
         today=today,
         horizon_end=horizon_end,
@@ -378,8 +407,12 @@ async def cash_position(
         records=records,
         card_purchases=card_purchases,
         amounts=amounts,
+        essentials=essentials_from_budgets(limits, spent_this_fortnight),
     )
     pos = compute_position(inputs)
+    allowance = daily_allowance(
+        pos.free, today, pos.windows[0].end or horizon_end, spent_today
+    )
     later = later_obligations(
         today=today,
         horizon_end=horizon_end,
@@ -469,6 +502,14 @@ async def cash_position(
             else None
         ),
         later=later_lines,
+        allowance=DailyAllowanceOut(
+            next_payday=allowance.next_payday,
+            days_left=allowance.days_left,
+            per_day=allowance.per_day,
+            spent_today=allowance.spent_today,
+            left_today=allowance.left_today,
+            over=allowance.over,
+        ),
         missing=pos.missing,
         estimated=pos.estimated,
         late_incomes=pos.late_incomes,
@@ -476,6 +517,43 @@ async def cash_position(
         no_plan=pos.no_plan,
         notes=notes,
     )
+
+
+async def _treats_spent_today(db, user_id: uuid.UUID, today: date, tz) -> Decimal:
+    """What the user spent today on treats (their own part): not the basics
+    (reserved already), debts, transfers or bills, and not the payment of a
+    fixed bill — recorded against it, or a bank debit of the same amount."""
+    day_start = datetime.combine(today, time.min, tz)
+    rows = (
+        await db.execute(
+            select(
+                Transaction.id, Transaction.category, Transaction.amount, OWN_AMOUNT.label("own")
+            ).where(
+                Transaction.user_id == user_id,
+                Transaction.transaction_type == TransactionType.debit,
+                Transaction.occurred_at >= day_start,
+                Transaction.occurred_at < day_start + timedelta(days=1),
+            )
+        )
+    ).all()
+    paid = (
+        await db.execute(
+            select(ObligationPayment.transaction_id, ObligationPayment.amount).where(
+                ObligationPayment.user_id == user_id, ObligationPayment.paid_on == today
+            )
+        )
+    ).all()
+    fixed_ids = {r.transaction_id for r in paid if r.transaction_id is not None}
+    fixed_amounts = [r.amount for r in paid if r.transaction_id is None]
+    spent = Decimal("0")
+    for r in rows:
+        if not is_discretionary(r.category) or r.id in fixed_ids:
+            continue
+        if r.amount in fixed_amounts:
+            fixed_amounts.remove(r.amount)
+            continue
+        spent += Decimal(r.own)
+    return spent
 
 
 def _monthly_due_day(p: PlannedPayment, this_month: str) -> int | None:

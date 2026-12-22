@@ -37,6 +37,17 @@ export type PositionWindow = {
   balance_after: string;
 };
 
+/** The free money spread over the days until the next payday (backend
+ *  services/daily_allowance.py). */
+export type DailyAllowance = {
+  next_payday: string; // YYYY-MM-DD
+  days_left: number; // today counts
+  per_day: string; // 0 = no room for treats
+  spent_today: string; // treats only, the user's own part
+  left_today: string; // negative = over today's share
+  over: boolean;
+};
+
 export type CashPosition = {
   status: PositionStatus;
   today: string;
@@ -55,6 +66,7 @@ export type CashPosition = {
   // Still to pay this month after the horizon (rent on the 24th): listed
   // until paid, not counted in free.
   later?: PositionLine[];
+  allowance?: DailyAllowance | null;
   missing: string[];
   estimated: string[];
   late_incomes: string[];

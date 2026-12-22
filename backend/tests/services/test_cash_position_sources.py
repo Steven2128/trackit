@@ -578,6 +578,45 @@ def test_one_off_income_outside_the_horizon_is_not_expected() -> None:
     assert out == []
 
 
+# --- the basics reserved from the user's monthly budgets ---
+
+
+def test_essentials_are_half_the_monthly_budget_of_groceries_food_and_transport() -> None:
+    from app.services.cash_position_sources import essentials_from_budgets
+
+    ess = essentials_from_budgets(
+        {"mercado": Decimal("150000"), "transport": Decimal("50000"), "shopping": Decimal("1000000")},
+        {"mercado": Decimal("20000")},
+    )
+    # No budget for food → nothing invented; shopping is not a basic.
+    assert [(e.category, e.per_fortnight, e.spent_this_fortnight) for e in ess] == [
+        ("mercado", Decimal("75000"), Decimal("20000")),
+        ("transport", Decimal("25000"), Decimal("0")),
+    ]
+
+
+def test_free_keeps_apart_what_is_left_of_the_fortnights_basics() -> None:
+    from app.services.cash_position_sources import essentials_from_budgets
+
+    inputs = build_inputs(
+        today=date(2026, 12, 22),
+        horizon_end=date(2027, 1, 4),
+        balance=Decimal("1000000"),
+        income_sources=[Q5],
+        credits=[],
+        planned_payments=[],
+        debts=[],
+        debt_payments=[],
+        pay_due_on_payday=True,
+        essentials=essentials_from_budgets(
+            {"mercado": Decimal("150000"), "transport": Decimal("50000")},
+            {"mercado": Decimal("20000"), "transport": Decimal("40000")},
+        ),
+    )
+    # mercado 75.000 − 20.000 left; transport 25.000 − 40.000 → nothing left (never negative).
+    assert compute_position(inputs).free == Decimal("945000")
+
+
 # --- someone else's money kept for a payment ---
 
 

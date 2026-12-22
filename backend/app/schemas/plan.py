@@ -151,6 +151,18 @@ class PositionDeficitOut(BaseModel):
     obligations: list[str]
 
 
+class DailyAllowanceOut(BaseModel):
+    """The free money spread over the days until the next payday
+    (services/daily_allowance.py)."""
+
+    next_payday: date
+    days_left: int  # today counts
+    per_day: Decimal  # 0 = no room for treats
+    spent_today: Decimal  # treats only, the user's own part
+    left_today: Decimal  # negative = over today's share
+    over: bool
+
+
 class CashPositionResponse(BaseModel):
     """How much of today's money is really free (services/cash_position.py).
 
@@ -175,6 +187,7 @@ class CashPositionResponse(BaseModel):
     # Still to pay this month after horizon_end (the rent on the 24th when
     # the horizon stops on the 20th): listed until paid, not in the sums.
     later: list[PositionLineOut] = []
+    allowance: DailyAllowanceOut | None = None
     missing: list[str]
     estimated: list[str]
     late_incomes: list[str]
