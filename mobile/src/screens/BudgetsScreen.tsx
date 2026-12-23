@@ -167,16 +167,13 @@ export default function BudgetsScreen() {
                 key={cat.key}
                 style={({ pressed }) => [
                   styles.row,
-                  cat.image
-                    ? { backgroundColor: `${cat.color}14`, borderColor: `${cat.color}66`, borderWidth: 1 }
-                    : null,
                   pressed && styles.rowPressed,
                 ]}
                 onPress={() =>
                   setEditing({ category: cat.key, limit: item?.monthly_limit ?? null })
                 }
               >
-                <CategoryIcon categoryKey={cat.key} size={cat.image ? 52 : 36} />
+                <CategoryIcon categoryKey={cat.key} size={36} />
                 <View style={styles.rowBody}>
                   <View style={styles.rowTop}>
                     <Text style={styles.rowLabel}>{cat.label}</Text>
