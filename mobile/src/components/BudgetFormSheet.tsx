@@ -9,6 +9,7 @@ import {
 } from "react-native";
 
 import { useDeleteBudget, useRenameBudget, useUpsertBudget } from "../services/queries/budgets";
+import CategoryIcon from "./CategoryIcon";
 import { colors } from "../theme/colors";
 import { getCategory, slugifyCategory, CATEGORIES } from "../utils/categories";
 import { formatCOPInput, parseCOP, toCOPInput } from "../utils/currency";
@@ -41,7 +42,10 @@ export default function BudgetFormSheet({
     category !== null && !CATEGORIES.some((c) => c.key === category);
   // Custom categories get an editable name both when creating and editing.
   const showNameField = createCustom || isCustomCategory;
-  const snapPoints = useMemo(() => [showNameField ? "60%" : "45%"], [showNameField]);
+  const snapPoints = useMemo(
+    () => [showNameField ? "60%" : getCategory(category).image ? "62%" : "45%"],
+    [showNameField, category],
+  );
 
   useEffect(() => {
     setLimit(toCOPInput(currentLimit));
@@ -148,7 +152,14 @@ export default function BudgetFormSheet({
       {...sheet.props}
     >
       <BottomSheetView style={styles.body}>
-        <Text style={styles.title}>
+        {cat.image && !createCustom ? (
+          <View style={styles.hero}>
+            <View style={[styles.heroGlow, { backgroundColor: `${cat.color}22`, borderColor: cat.color }]}>
+              <CategoryIcon categoryKey={category} size={104} />
+            </View>
+          </View>
+        ) : null}
+        <Text style={[styles.title, cat.image && !createCustom ? styles.titleCenter : null]}>
           {createCustom ? "Nueva categoría de presupuesto" : `Presupuesto · ${cat.label}`}
         </Text>
 
@@ -205,6 +216,16 @@ const styles = StyleSheet.create({
   handle: { backgroundColor: colors.border },
   body: { padding: 16, gap: 4 },
   title: { color: colors.textPrimary, fontSize: 16, fontWeight: "600", marginBottom: 8 },
+  titleCenter: { textAlign: "center", fontSize: 18, marginBottom: 14 },
+  hero: { alignItems: "center", marginBottom: 6 },
+  heroGlow: {
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   field: { marginBottom: 12 },
   label: {
     color: colors.textSecondary,
