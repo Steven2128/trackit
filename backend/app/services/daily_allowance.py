@@ -25,7 +25,14 @@ ZERO = Decimal("0")
 # Basics reserved by cash_position (per fortnight = half the monthly budget).
 ESSENTIAL_CATEGORIES = ("mercado", "food", "transport")
 # Money that moves or is owed, never "spent for the sake of spending".
-NOT_DISCRETIONARY = ("transfer", "cash_withdrawal", "debt_payment", "reimbursement", "bills")
+NOT_DISCRETIONARY = (
+    "transfer",
+    "cash_withdrawal",
+    "debt_payment",
+    "reimbursement",
+    "bills",
+    "arriendo",
+)
 
 
 @dataclass(frozen=True)

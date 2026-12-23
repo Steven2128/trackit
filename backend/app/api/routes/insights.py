@@ -31,7 +31,8 @@ from app.services.spending_anomalies import SpendingAnomaly, detect_anomalies
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 
-_EXCLUDED = ("transfer", "cash_withdrawal", "debt_payment", "reimbursement")
+# "arriendo" is a fixed monthly cost, not a spike to flag.
+_EXCLUDED = ("transfer", "cash_withdrawal", "debt_payment", "reimbursement", "arriendo")
 HISTORY_MONTHS = 6
 
 

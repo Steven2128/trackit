@@ -18,6 +18,7 @@ export const CATEGORIES: CategoryDef[] = [
   { key: "food", label: "Comida", icon: "restaurant", color: "#F2B441" },
   { key: "transport", label: "Transporte", icon: "car", color: "#5B8DEF" },
   { key: "bills", label: "Servicios", icon: "flash", color: "#3FB67C" },
+  { key: "arriendo", label: "Arriendo", icon: "home", color: "#3FB67C" },
   { key: "shopping", label: "Compras", icon: "bag-handle", color: "#E88BB6" },
   { key: "health", label: "Salud", icon: "medkit", color: "#E5484D" },
   { key: "entertainment", label: "Entretenimiento", icon: "film", color: "#B98CF0" },
