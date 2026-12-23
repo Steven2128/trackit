@@ -20,6 +20,10 @@ export const CATEGORIES: CategoryDef[] = [
   { key: "bills", label: "Servicios", icon: "flash", color: "#3FB67C" },
   { key: "arriendo", label: "Arriendo", icon: "home", color: "#3FB67C" },
   { key: "familia", label: "Familia", icon: "people", color: "#F0A35E" },
+  // Personal sections of the user: Cosmo (green) and Wanda (pink), the fairy
+  // godparents. Ionicons only, so no character artwork is shipped.
+  { key: "cosmo", label: "Cosmo", icon: "color-wand", color: "#43B649" },
+  { key: "wanda", label: "Wanda", icon: "sparkles", color: "#F06FA8" },
   { key: "shopping", label: "Compras", icon: "bag-handle", color: "#E88BB6" },
   { key: "health", label: "Salud", icon: "medkit", color: "#E5484D" },
   { key: "entertainment", label: "Entretenimiento", icon: "film", color: "#B98CF0" },
