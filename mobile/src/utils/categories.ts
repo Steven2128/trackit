@@ -1,4 +1,5 @@
 import type { Ionicons } from "@expo/vector-icons";
+import type { ImageSourcePropType } from "react-native";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -7,6 +8,8 @@ export type CategoryDef = {
   label: string;
   icon: IconName;
   color: string;
+  /** Solid-color silhouette drawn instead of the Ionicons glyph. */
+  image?: ImageSourcePropType;
 };
 
 // Keys must match what the backend emits: categorizer.py rules plus
@@ -21,9 +24,21 @@ export const CATEGORIES: CategoryDef[] = [
   { key: "arriendo", label: "Arriendo", icon: "home", color: "#3FB67C" },
   { key: "familia", label: "Familia", icon: "people", color: "#F0A35E" },
   // Personal sections of the user: Cosmo (green) and Wanda (pink), the fairy
-  // godparents. Ionicons only, so no character artwork is shipped.
-  { key: "cosmo", label: "Cosmo", icon: "color-wand", color: "#43B649" },
-  { key: "wanda", label: "Wanda", icon: "sparkles", color: "#F06FA8" },
+  // godparents, shown as solid-color silhouettes (assets/categories).
+  {
+    key: "cosmo",
+    label: "Cosmo",
+    icon: "color-wand",
+    color: "#43B649",
+    image: require("../../assets/categories/cosmo.png"),
+  },
+  {
+    key: "wanda",
+    label: "Wanda",
+    icon: "sparkles",
+    color: "#F06FA8",
+    image: require("../../assets/categories/wanda.png"),
+  },
   { key: "shopping", label: "Compras", icon: "bag-handle", color: "#E88BB6" },
   { key: "health", label: "Salud", icon: "medkit", color: "#E5484D" },
   { key: "entertainment", label: "Entretenimiento", icon: "film", color: "#B98CF0" },

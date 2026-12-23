@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 
 import { getCategory } from "../utils/categories";
 
@@ -26,7 +26,15 @@ export default function CategoryIcon({ categoryKey, size = 36, type }: Props) {
         },
       ]}
     >
-      <Ionicons name={cat.icon} size={size * 0.5} color={cat.color} />
+      {cat.image ? (
+        <Image
+          source={cat.image}
+          style={{ width: size * 0.72, height: size * 0.72 }}
+          resizeMode="contain"
+        />
+      ) : (
+        <Ionicons name={cat.icon} size={size * 0.5} color={cat.color} />
+      )}
     </View>
   );
 }
