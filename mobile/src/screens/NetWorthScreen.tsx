@@ -25,7 +25,7 @@ type IconName = keyof typeof Ionicons.glyphMap;
 const KINDS: { kind: AccountKind; name: string; icon: IconName; hint: string }[] = [
   { kind: "davivienda", name: "Davivienda", icon: "business", hint: "Se actualiza con los emails de Davivienda" },
   { kind: "nequi", name: "Nequi", icon: "phone-portrait", hint: "Se actualiza con los emails de Nequi" },
-  { kind: "cash", name: "Efectivo", icon: "cash", hint: "Suben los retiros, bajan los gastos que cargás" },
+  { kind: "cash", name: "Efectivo", icon: "cash", hint: "Suben los retiros, bajan los gastos que cargas" },
 ];
 
 function sinceLabel(iso: string | null): string {
@@ -117,7 +117,7 @@ export default function NetWorthScreen() {
                   <Ionicons name={icon} size={20} color={colors.textSecondary} />
                   <View style={[styles.rowBody, isWide && styles.rowBodyWide]}>
                     <Text style={styles.rowName}>{name}</Text>
-                    <Text style={styles.rowMeta}>Tocá para cargar el saldo de hoy</Text>
+                    <Text style={styles.rowMeta}>Toca para cargar el saldo de hoy</Text>
                   </View>
                   <Ionicons name="add-circle" size={22} color={colors.primary} />
                 </Pressable>
@@ -170,7 +170,7 @@ export default function NetWorthScreen() {
         <FundHoldsSection />
 
         <Text style={styles.footnote}>
-          Los bancos no mandan el saldo por email: la app parte del saldo que cargás y le suma o
+          Los bancos no mandan el saldo por email: la app parte del saldo que cargas y le suma o
           resta cada movimiento. Conciliá cada tanto para ver si se escapó algo.{" "}
           {Platform.OS === "web"
             ? "Mantené el clic sobre el nombre de una cuenta para reiniciar su saldo."

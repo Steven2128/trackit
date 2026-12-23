@@ -37,10 +37,10 @@ export default function ContactPicker({ value, onChange, allowNone = true }: Pro
         Alert.alert(
           "No se pudo crear",
           (e as { response?: { status?: number } }).response?.status === 409
-            ? "Ya tenés a alguien con ese nombre."
+            ? "Ya tienes a alguien con ese nombre."
             : e instanceof Error
               ? e.message
-              : "Probá de nuevo.",
+              : "Prueba de nuevo.",
         ),
     });
   }

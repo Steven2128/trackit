@@ -72,7 +72,7 @@ def _budget_alerts(month: str, budgets: list[BudgetSnapshot]) -> list[PushAlert]
             PushAlert(
                 dedupe_key=f"budget:{month}:{b.category}:{status}",
                 title=title,
-                body=f"Llevás {_money(b.spent)} de {_money(b.monthly_limit)} este mes.",
+                body=f"Llevas {_money(b.spent)} de {_money(b.monthly_limit)} este mes.",
             )
         )
     return alerts
@@ -108,7 +108,7 @@ def _anomaly_alerts(month: str, anomalies: list[SpendingAnomaly]) -> list[PushAl
             dedupe_key=f"unusual:{month}:{a.category}",
             title=f"📈 Gasto inusual en {a.category}",
             body=(
-                f"Llevás {_money(a.current)} este mes, "
+                f"Llevas {_money(a.current)} este mes, "
                 f"{a.ratio}× tu promedio de {_money(a.historical_avg)}."
             ),
         )

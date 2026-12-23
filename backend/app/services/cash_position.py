@@ -480,7 +480,7 @@ def simulate_purchase(
         reasons.append(f"Te quedan solo {after.free} libres")
     near_cap = budget is not None and budget.spent >= budget.limit * TIGHT_BUDGET_SHARE
     if budget is not None and budget.limit > 0 and near_cap:
-        reasons.append(f"Llevás {budget.spent} de {budget.limit} en {category}")
+        reasons.append(f"Llevas {budget.spent} de {budget.limit} en {category}")
     if reasons:
         return PurchaseCheck(Verdict.tight, before, after, reasons)
     return PurchaseCheck(Verdict.viable, before, after, reasons)

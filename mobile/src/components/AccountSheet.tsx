@@ -78,7 +78,7 @@ export default function AccountSheet({ editing, onClose }: Props) {
     if (!editing) return;
     const value = parseCOP(amount);
     if (amount.trim() === "" || value < 0) {
-      Alert.alert("Monto inválido", "Escribí un monto en pesos.");
+      Alert.alert("Monto inválido", "Escribe un monto en pesos.");
       return;
     }
     Keyboard.dismiss();
@@ -109,7 +109,7 @@ export default function AccountSheet({ editing, onClose }: Props) {
       return;
     }
     if (value <= 0 || description.trim() === "") {
-      Alert.alert("Faltan datos", "Poné el monto y en qué gastaste.");
+      Alert.alert("Faltan datos", "Pon el monto y en qué gastaste.");
       return;
     }
     // Today goes without a date so the server stamps "now".
@@ -142,9 +142,9 @@ export default function AccountSheet({ editing, onClose }: Props) {
         : "Gasto a mano";
   const hint =
     editing?.mode === "setup"
-      ? "Escribí el saldo que ves hoy en el banco (o el efectivo que tenés). Desde ahora la app lo actualiza con cada movimiento."
+      ? "Escribe el saldo que ves hoy en el banco (o el efectivo que tienes). Desde ahora la app lo actualiza con cada movimiento."
       : editing?.mode === "reconcile"
-        ? `La app calcula ${formatCOP(editing.computed)}. Escribí el saldo real; si no coincide, la diferencia queda registrada.`
+        ? `La app calcula ${formatCOP(editing.computed)}. Escribe el saldo real; si no coincide, la diferencia queda registrada.`
         : "Para gastos sin email: resta de la cuenta que elijas y cuenta como gasto del día. " +
           "Si el email del banco llega después, no se duplica.";
 

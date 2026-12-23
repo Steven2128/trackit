@@ -151,7 +151,7 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
     const name = merchant.trim();
     const newAmount = parseCOP(amount);
     if (newAmount <= 0) {
-      Alert.alert("Monto inválido", "Escribí un monto en pesos mayor a 0.");
+      Alert.alert("Monto inválido", "Escribe un monto en pesos mayor a 0.");
       return;
     }
     const sharedValue = theyPaid ? parseCOP(shared) : 0;
@@ -317,7 +317,7 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
           <Text style={styles.scopeTitle}>¿A qué deuda fue este pago?</Text>
           {manualDebts.length === 0 ? (
             <Text style={styles.scopeHint}>
-              No tenés deudas cargadas a mano. Creala en Deudas (ej: "Mamá") y volvé.
+              No tienes deudas cargadas a mano. Créala en Deudas (ej: "Mamá") y vuelve.
             </Text>
           ) : (
             <View style={styles.scopeChips}>
@@ -428,7 +428,7 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
             <Text style={styles.sharedHint}>
               Lo pagó {contactName}. Tu parte:{" "}
               <MoneyText value={String(Math.max(0, total - parseCOP(shared)))} size="sm" /> — cuenta
-              como gasto tuyo y es lo que le debés.
+              como gasto tuyo y es lo que le debes.
             </Text>
           </>
         ) : isDebit ? (

@@ -91,7 +91,7 @@ async def privacy() -> HTMLResponse:
         limitado.</p>
 
         <h2>Cómo borrarlos</h2>
-        <p>Podés revocar el acceso en cualquier momento desde
+        <p>Puedes revocar el acceso en cualquier momento desde
         <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>
         y pedir el borrado de tus datos escribiendo al email de soporte que
         aparece en la pantalla de consentimiento de Google.</p>

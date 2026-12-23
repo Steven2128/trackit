@@ -42,7 +42,7 @@ export default function FortnightCard() {
   if (isError || !data) {
     return (
       <Pressable style={[styles.card, styles.centered]} onPress={() => refetch()}>
-        <Text style={styles.muted}>No pudimos calcular tu quincena. Tocá para reintentar.</Text>
+        <Text style={styles.muted}>No pudimos calcular tu quincena. Toca para reintentar.</Text>
       </Pressable>
     );
   }
@@ -94,7 +94,7 @@ function Header({ data }: { data: CashPosition }) {
         style={free < 0 ? { color: colors.danger } : undefined}
       />
       <Text style={styles.breakdown}>
-        Tenés <MoneyText value={data.balance} size="sm" style={styles.breakdownMoney} />
+        Tienes <MoneyText value={data.balance} size="sm" style={styles.breakdownMoney} />
         {Number(data.held_for_others) > 0 ? (
           <>
             {" "}· no es tuyo{" "}
@@ -138,14 +138,14 @@ function Allowance({ data }: { data: CashPosition }) {
           ? "Hoy ya te pasaste por"
           : noRoom
             ? "Hoy no hay margen para gastos extra"
-            : "Hoy podés gastar sin pasarte"}
+            : "Hoy puedes gastar sin pasarte"}
       </Text>
       {noRoom ? null : <MoneyText value={a.over ? -left : left} size="lg" style={{ color: tone }} />}
       <Text style={styles.allowMeta}>
         {noRoom
           ? `Todo lo libre está apartado hasta el ${payday}.`
           : a.over
-            ? `Tu parte del día era ~${formatCOP(perDay)} y gastaste ${formatCOP(spent)}. Lo que te pasás sale de los próximos días.`
+            ? `Tu parte del día era ~${formatCOP(perDay)} y gastaste ${formatCOP(spent)}. Lo que te pasas sale de los próximos días.`
             : `~${formatCOP(perDay)} por día hasta el ${payday} (${a.days_left} ${a.days_left === 1 ? "día" : "días"})${
                 spent > 0 ? ` · ya gastaste ${formatCOP(spent)} hoy` : ""
               }.`}
@@ -197,7 +197,7 @@ function AskAmounts({
       <View style={styles.askHeader}>
         <Ionicons name="create-outline" size={16} color={colors.warning} />
         <Text style={styles.askTitle}>
-          Escribí cuánto {lines.length === 1 ? "llegó este pago" : `llegaron estos ${lines.length} pagos`}
+          Escribe cuánto {lines.length === 1 ? "llegó este pago" : `llegaron estos ${lines.length} pagos`}
         </Text>
       </View>
       <Text style={styles.askHint}>

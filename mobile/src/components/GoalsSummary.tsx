@@ -32,7 +32,7 @@ export default function GoalsSummary({
   return (
     <Pressable style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]} onPress={onPress}>
       {goals.length === 0 ? (
-        <Text style={styles.empty}>Todavía no tenés metas. Tocá para crear una.</Text>
+        <Text style={styles.empty}>Todavía no tienes metas. Toca para crear una.</Text>
       ) : (
         goals.map((g) => {
           const left = Math.max(0, Number(g.target_amount) - Number(g.current_amount));

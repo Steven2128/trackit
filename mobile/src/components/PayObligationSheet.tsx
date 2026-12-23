@@ -52,7 +52,7 @@ export default function PayObligationSheet({ line, onClose }: Props) {
     if (!line || !target) return;
     const value = parseCOP(amount);
     if (value <= 0) {
-      Alert.alert("Monto inválido", "Escribí cuánto pagaste.");
+      Alert.alert("Monto inválido", "Escribe cuánto pagaste.");
       return;
     }
     Keyboard.dismiss();
@@ -124,7 +124,7 @@ export default function PayObligationSheet({ line, onClose }: Props) {
               : paid > 0
                 ? `Ya pagaste ${formatCOP(paid)} de ${formatCOP(line.total)}; faltan ${formatCOP(line.amount)}.`
                 : `Son ${formatCOP(line.total)}.`}
-            {done ? "" : " Si pagás una parte, lo que falte sigue apartado."}
+            {done ? "" : " Si pagas una parte, lo que falte sigue apartado."}
             {!done && held > 0
               ? ` Acá va solo tu parte: al completarla también salen los ${formatCOP(held)} que no son tuyos (${formatCOP(Number(line.amount) + held)} en total) y dejo de guardarlos.`
               : ""}
@@ -199,7 +199,7 @@ export default function PayObligationSheet({ line, onClose }: Props) {
             <Text style={styles.small}>
               {fromCash
                 ? held > 0
-                  ? "También lo resto de tu efectivo, junto con la parte que no es tuya si completás el pago."
+                  ? "También lo resto de tu efectivo, junto con la parte que no es tuya si completas el pago."
                   : "También lo resto de tu efectivo."
                 : "El movimiento del banco llega solo por email; acá solo lo marcás como pagado."}
             </Text>

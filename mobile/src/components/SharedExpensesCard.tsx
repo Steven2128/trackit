@@ -69,7 +69,7 @@ export default function SharedExpensesCard() {
             <Text style={styles.even}>Están al día</Text>
           ) : (
             <Text style={styles.balanceText}>
-              {balance > 0 ? "te debe " : "le debés "}
+              {balance > 0 ? "te debe " : "le debes "}
               <MoneyText
                 value={Math.abs(balance)}
                 size="md"
@@ -185,8 +185,8 @@ export default function SharedExpensesCard() {
         ) : null}
         <Text style={styles.hint}>
           {people.length === 0
-            ? "Tocá + Registrar para agregar a alguien (Jesús, un amigo) y llevar la cuenta con cada uno."
-            : "Tocá a una persona para ver sus movimientos, por qué te debe lo que te debe y saldar. Para asignar un movimiento, abrilo y elegí la persona."}
+            ? "Toca + Registrar para agregar a alguien (Jesús, un amigo) y llevar la cuenta con cada uno."
+            : "Toca a una persona para ver sus movimientos, por qué te debe lo que te debe y saldar. Para asignar un movimiento, abrilo y elige la persona."}
         </Text>
       </View>
 

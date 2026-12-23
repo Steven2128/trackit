@@ -21,7 +21,7 @@ import { colors } from "../theme/colors";
 import { pageStyle, useIsWide } from "../theme/layout";
 
 const CHECK_IN = "Hacé el check-in de mi quincena: cuánto entró, cuánto falta pagar, cuánto es libre de verdad, cómo voy con el gasto diario y qué debería hacer.";
-const DID_I_OVERSPEND = "¿Me pasé? Compará mi gasto con los presupuestos y con lo que puedo gastar por día, y decime qué categorías pesan más.";
+const DID_I_OVERSPEND = "¿Me pasé? Compara mi gasto con los presupuestos y con lo que puedo gastar por día, y dime qué categorías pesan más.";
 
 export default function CoachScreen() {
   const [messages, setMessages] = useState<CoachMessage[]>([]);
@@ -66,7 +66,7 @@ export default function CoachScreen() {
           ListHeaderComponent={
             messages.length === 0 ? (
               <Text style={styles.intro}>
-                Preguntame lo que quieras sobre tu plata. Uso tus datos reales de TrackIt
+                Pregúntame lo que quieras sobre tu plata. Uso tus datos reales de TrackIt
                 (se envían a Anthropic en cada consulta).
               </Text>
             ) : null
@@ -101,7 +101,7 @@ export default function CoachScreen() {
             style={styles.input}
             value={input}
             onChangeText={setInput}
-            placeholder={buying ? "Qué querés comprar y cuánto cuesta…" : "Escribí tu pregunta…"}
+            placeholder={buying ? "Qué quieres comprar y cuánto cuesta…" : "Escribe tu pregunta…"}
             placeholderTextColor={colors.textSecondary}
             multiline
             onSubmitEditing={onSubmit}

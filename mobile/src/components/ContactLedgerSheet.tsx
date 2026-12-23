@@ -58,7 +58,7 @@ export default function ContactLedgerSheet({ contactId, masked = false, onClose,
           <>
             <View style={styles.summary}>
               <Text style={styles.summaryLabel}>
-                {balance === 0 ? "Están al día" : balance > 0 ? "Te debe" : "Le debés"}
+                {balance === 0 ? "Están al día" : balance > 0 ? "Te debe" : "Le debes"}
               </Text>
               {balance !== 0 ? (
                 <MoneyText
@@ -113,7 +113,7 @@ export default function ContactLedgerSheet({ contactId, masked = false, onClose,
               </Pressable>
             ) : null}
             <Text style={styles.hint}>
-              + suma a lo que te debe · − suma a lo que le debés. El saldo es la suma de todo.
+              + suma a lo que te debe · − suma a lo que le debes. El saldo es la suma de todo.
             </Text>
           </>
         )}

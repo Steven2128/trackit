@@ -67,13 +67,13 @@ export default function BudgetFormSheet({
     if (showNameField) {
       const slug = slugifyCategory(customName);
       if (!slug) {
-        Alert.alert("Nombre inválido", "Escribí un nombre para la categoría.");
+        Alert.alert("Nombre inválido", "Escribe un nombre para la categoría.");
         return;
       }
       if (CATEGORIES.some((c) => c.key === slug)) {
         Alert.alert(
           "Categoría existente",
-          `"${getCategory(slug).label}" ya existe — editála desde la lista.`,
+          `"${getCategory(slug).label}" ya existe — edítala desde la lista.`,
         );
         return;
       }

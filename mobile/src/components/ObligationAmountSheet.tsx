@@ -39,7 +39,7 @@ export default function ObligationAmountSheet({ line, onClose }: Props) {
     if (!line?.ref) return;
     const value = parseCOP(amount);
     if (value <= 0) {
-      Alert.alert("Monto inválido", "Escribí cuánto llegó a pagar este mes.");
+      Alert.alert("Monto inválido", "Escribe cuánto llegó a pagar este mes.");
       return;
     }
     Keyboard.dismiss();
@@ -73,7 +73,7 @@ export default function ObligationAmountSheet({ line, onClose }: Props) {
             {line.due ? `Vence el ${formatIsoDay(line.due)}. ` : ""}
             {line.needs_amount
               ? `Mientras no lo escribas aparto ${formatCOP(line.total)}, lo último que sé.`
-              : "Ya lo escribiste; podés corregirlo."}
+              : "Ya lo escribiste; puedes corregirlo."}
           </Text>
         ) : null}
         <Text style={styles.label}>Cuánto es este mes (COP)</Text>

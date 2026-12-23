@@ -32,7 +32,7 @@ export default function FundHoldsSection() {
   function handleAdd() {
     const value = parseCOP(amount);
     if (name.trim() === "" || value <= 0) {
-      Alert.alert("Faltan datos", "Poné de quién es la plata y cuánto es.");
+      Alert.alert("Faltan datos", "Pon de quién es la plata y cuánto es.");
       return;
     }
     create.mutate(
@@ -51,7 +51,7 @@ export default function FundHoldsSection() {
   function confirmRemove(id: string, label: string) {
     Alert.alert(
       "Quitar",
-      `¿Ya no tenés la plata de "${label}"? (la entregaste o se usó para lo que era)`,
+      `¿Ya no tienes la plata de "${label}"? (la entregaste o se usó para lo que era)`,
       [
         { text: "Cancelar", style: "cancel" },
         { text: "Quitar", style: "destructive", onPress: () => remove.mutate(id) },

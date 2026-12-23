@@ -96,14 +96,14 @@ export default function PersonMovementSheet({ preset, onClose }: Props) {
       return;
     }
     if (total <= 0) {
-      Alert.alert("Monto inválido", "Escribí un monto en pesos mayor a 0.");
+      Alert.alert("Monto inválido", "Escribe un monto en pesos mayor a 0.");
       return;
     }
     if (kind === "theyPaid" && (theirs > total || !merchant.trim())) {
       Alert.alert(
         "Faltan datos",
         !merchant.trim()
-          ? "Poné en qué fue el gasto."
+          ? "Pon en qué fue el gasto."
           : "La parte de la otra persona no puede pasar del total.",
       );
       return;
@@ -279,10 +279,10 @@ const HINTS: Record<PersonMovementKind, string> = {
     "no cuenta como ingreso y baja lo que te debe. Si ya conciliaste ese día, el saldo no se duplica.",
   sent:
     "Cuando le devolvés plata o le prestás. Resta de la cuenta, no cuenta como gasto y " +
-    "sube lo que te debe (o baja lo que le debés).",
+    "sube lo que te debe (o baja lo que le debes).",
   theyPaid:
     "Un gasto que pagó la otra persona. No mueve tus cuentas: tu parte cuenta como gasto tuyo " +
-    "y queda como lo que le debés.",
+    "y queda como lo que le debes.",
 };
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {

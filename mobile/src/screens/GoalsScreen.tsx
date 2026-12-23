@@ -69,7 +69,7 @@ export default function GoalsScreen() {
           <View style={styles.emptyBox}>
             <Ionicons name="flag-outline" size={44} color={colors.textSecondary} />
             <Text style={styles.emptyText}>
-              Definí una meta con monto y fecha, y registrá tu avance a medida que ahorrás.
+              Define una meta con monto y fecha, y registra tu avance a medida que ahorras.
             </Text>
             <Pressable
               style={({ pressed }) => [styles.emptyBtn, pressed && styles.pressed]}

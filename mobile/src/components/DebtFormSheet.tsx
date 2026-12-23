@@ -109,14 +109,14 @@ export default function DebtFormSheet({ isVisible, debt, onClose }: Props) {
     const min = form.min.trim() === "" ? null : parseCOP(form.min);
     const due = form.due.trim() === "" ? null : dmyToIso(form.due);
     if (form.due.trim() !== "" && due === null) {
-      Alert.alert("Fecha inválida", "Escribí la fecha límite como DD/MM/AAAA, por ejemplo 05/11/2026.");
+      Alert.alert("Fecha inválida", "Escribe la fecha límite como DD/MM/AAAA, por ejemplo 05/11/2026.");
       return null;
     }
     const sender = form.sender.trim().toLowerCase();
     const digits = form.digits.trim();
     if (form.format) {
       if (!EMAIL_RE.test(sender)) {
-        Alert.alert("Remitente inválido", "Escribí el email desde el que te llegan los avisos de la tarjeta.");
+        Alert.alert("Remitente inválido", "Escribe el email desde el que te llegan los avisos de la tarjeta.");
         return null;
       }
       if (digits !== "" && !/^\d{4}$/.test(digits)) {
@@ -299,7 +299,7 @@ export default function DebtFormSheet({ isVisible, debt, onClose }: Props) {
             <Field label="Últimos 4 dígitos (opcional)">
               <BottomSheetTextInput
                 style={styles.input}
-                placeholder="Solo si tenés varias tarjetas con el mismo remitente"
+                placeholder="Solo si tienes varias tarjetas con el mismo remitente"
                 placeholderTextColor={colors.textSecondary}
                 value={form.digits}
                 onChangeText={(v) => setForm((f) => ({ ...f, digits: v }))}
@@ -308,7 +308,7 @@ export default function DebtFormSheet({ isVisible, debt, onClose }: Props) {
               />
             </Field>
             <Text style={styles.hint}>
-              Poné arriba el saldo de hoy. Desde que guardás, cada compra suma, cada pago resta y
+              Pon arriba el saldo de hoy. Desde que guardas, cada compra suma, cada pago resta y
               el extracto actualiza el pago mínimo y la fecha límite.
             </Text>
           </>

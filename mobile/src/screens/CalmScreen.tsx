@@ -24,7 +24,7 @@ export default function CalmScreen() {
   if (isError || !data) {
     return (
       <Pressable style={styles.centered} onPress={() => refetch()}>
-        <Text style={styles.muted}>No pude calcularlo. Tocá para reintentar.</Text>
+        <Text style={styles.muted}>No pude calcularlo. Toca para reintentar.</Text>
       </Pressable>
     );
   }
@@ -58,12 +58,12 @@ export default function CalmScreen() {
               {r}
             </Text>
           ))}
-        {covered && <Text style={styles.sub}>No tenés nada vencido ni nada que falte pagar antes.</Text>}
+        {covered && <Text style={styles.sub}>No tienes nada vencido ni nada que falte pagar antes.</Text>}
       </View>
 
       {a && (
         <View style={styles.card}>
-          <Text style={styles.label}>{a.over || left < 0 ? "Hoy ya te pasaste" : "Hoy podés gastar"}</Text>
+          <Text style={styles.label}>{a.over || left < 0 ? "Hoy ya te pasaste" : "Hoy puedes gastar"}</Text>
           <MoneyText
             value={a.over || left < 0 ? Math.abs(left) : left}
             size="xl"
@@ -73,7 +73,7 @@ export default function CalmScreen() {
           <Text style={styles.sub}>
             {a.over || left < 0
               ? "Mañana empieza de nuevo: tu cupo diario sigue siendo el mismo."
-              : "Si hoy no pasás de ahí, no hay nada más que revisar."}
+              : "Si hoy no pasas de ahí, no hay nada más que revisar."}
           </Text>
         </View>
       )}
@@ -95,7 +95,7 @@ export default function CalmScreen() {
       </View>
 
       <Text style={styles.footer}>
-        {covered ? "Ya hiciste lo que había que hacer. Podés cerrar la app." : "Lo demás puede esperar a tu revisión semanal."}
+        {covered ? "Ya hiciste lo que había que hacer. Puedes cerrar la app." : "Lo demás puede esperar a tu revisión semanal."}
       </Text>
     </ScrollView>
   );

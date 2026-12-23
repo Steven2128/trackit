@@ -179,7 +179,7 @@ export default function PlanItemSheet({ editing, onClose }: Props) {
     if (!isIncome && form.oneOff) {
       const date = dmyToIso(form.date);
       if (date === null) {
-        Alert.alert("Fecha inválida", "Escribí la fecha como DD/MM/AAAA, por ejemplo 25/10/2026.");
+        Alert.alert("Fecha inválida", "Escribe la fecha como DD/MM/AAAA, por ejemplo 25/10/2026.");
         return null;
       }
       return { name, amount, day: null, grace: 0, date };
@@ -212,7 +212,7 @@ export default function PlanItemSheet({ editing, onClose }: Props) {
       }
     }
     if (form.partner && parseCOP(form.partnerAmount) <= 0) {
-      Alert.alert("Monto inválido", "Escribí cuánto te pasa la otra persona.");
+      Alert.alert("Monto inválido", "Escribe cuánto te pasa la otra persona.");
       return null;
     }
     const grace = form.grace.trim() === "" ? 0 : Number(form.grace);
@@ -377,7 +377,7 @@ export default function PlanItemSheet({ editing, onClose }: Props) {
         ) : null}
 
         {!isIncome && form.oneOff ? (
-          <Field label="Fecha en que lo pagás (DD/MM/AAAA)">
+          <Field label="Fecha en que lo pagas (DD/MM/AAAA)">
             <BottomSheetTextInput
               style={styles.input}
               placeholder="25/10/2026"

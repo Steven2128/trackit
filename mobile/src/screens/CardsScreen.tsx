@@ -328,7 +328,7 @@ function Installments({ card }: { card: CardOut }) {
           </View>
         ))
       ) : (
-        <Text style={styles.empty}>No tenés compras diferidas a cuotas.</Text>
+        <Text style={styles.empty}>No tienes compras diferidas a cuotas.</Text>
       )}
     </View>
   );

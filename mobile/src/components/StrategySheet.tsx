@@ -77,7 +77,7 @@ export default function StrategySheet({ isVisible, onClose }: Props) {
       <BottomSheetScrollView contentContainerStyle={styles.body}>
         <Text style={styles.title}>Estrategia de pago</Text>
         <Text style={styles.subtitle}>
-          ¿Cuánto podés abonar por mes además de los pagos mínimos?
+          ¿Cuánto puedes abonar por mes además de los pagos mínimos?
         </Text>
 
         <View style={styles.inputRow}>
@@ -118,7 +118,7 @@ export default function StrategySheet({ isVisible, onClose }: Props) {
                   Recomendado: {STRATEGY_LABEL[data.recommended]}
                   {data.recommended === "avalanche" &&
                   Number(data.interest_saved_by_avalanche) > 0
-                    ? ` — ahorrás ${formatCOP(data.interest_saved_by_avalanche)} en intereses`
+                    ? ` — ahorras ${formatCOP(data.interest_saved_by_avalanche)} en intereses`
                     : " — mismos intereses, victorias más rápidas"}
                 </Text>
               </View>

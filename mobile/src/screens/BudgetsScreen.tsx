@@ -255,13 +255,13 @@ export default function BudgetsScreen() {
         </Pressable>
 
         <Text style={styles.hint}>
-          Tocá una categoría para fijar, editar o quitar su límite.
+          Toca una categoría para fijar, editar o quitar su límite.
         </Text>
 
         <Text style={styles.sectionTitle}>Reglas por comercio</Text>
         {(rules.data ?? []).length === 0 ? (
           <Text style={styles.rulesEmpty}>
-            Todavía no tenés reglas. Al cambiarle la categoría a un movimiento, elegí
+            Todavía no tienes reglas. Al cambiarle la categoría a un movimiento, elige
             "Este y los próximos" para que ese comercio vaya siempre ahí.
           </Text>
         ) : (

@@ -80,7 +80,7 @@ export default function ShareSplitEditor({ total, rows, onChange }: Props) {
           ))}
           <Pressable onPress={splitEvenly} hitSlop={8}>
             <Text style={styles.link}>
-              Dividir en partes iguales ({rows.length + 1} con vos)
+              Dividir en partes iguales ({rows.length + 1} contigo)
             </Text>
           </Pressable>
           <Text style={[styles.hint, mine < 0 && styles.error]}>
