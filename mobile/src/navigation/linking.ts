@@ -34,6 +34,7 @@ export function buildLinking(signedIn: boolean): AnyLinking | undefined {
         Plan: "plan",
         Goals: "metas",
         Coach: "coach",
+        Calm: "tranquilo",
         NetWorth: "patrimonio",
         Profile: "perfil",
       },
