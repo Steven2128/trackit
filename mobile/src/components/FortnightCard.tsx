@@ -154,21 +154,44 @@ function Allowance({ data }: { data: CashPosition }) {
   );
 }
 
+/** What's left to pay, one subtotal per payday (each block is paid with its
+ *  own income, so a single total reads as if it were all due now). Savings
+ *  are listed apart: they're not a debt. */
 function Progress({ data }: { data: CashPosition }) {
-  // What's due later this month counts too: it stays until it's paid.
-  const lines = [...data.windows.flatMap((w) => w.obligations), ...(data.later ?? [])];
-  if (lines.length === 0) return null;
-  // Money kept for a payment leaves with it, so it's part of what's left.
-  const held = lines.reduce((s, l) => s + Number(l.held ?? 0), 0);
-  const total = lines.reduce((s, l) => s + Number(l.total), 0) + held;
-  const left = lines.reduce((s, l) => s + Number(l.amount), 0) + held;
-  const pct = total > 0 ? Math.min(100, ((total - left) / total) * 100) : 0;
+  const groups = [
+    ...data.windows.map((w, i) => ({ key: w.start, label: windowTitle(w, i === 0), lines: w.obligations })),
+    // What's due later this month counts too: it stays until it's paid.
+    { key: "later", label: "Más adelante este mes", lines: data.later ?? [] },
+  ];
+  const rows = groups
+    .map((g) => ({ ...g, ...sumLines(g.lines.filter((l) => !isSaving(l))) }))
+    .filter((g) => g.total > 0);
+  const savings = sumLines(groups.flatMap((g) => g.lines).filter(isSaving));
+  if (rows.length === 0 && savings.total === 0) return null;
   return (
     <View style={styles.progress}>
+      {rows.length > 0 ? <Text style={styles.progressLabel}>Te queda por pagar</Text> : null}
+      {rows.map((g) => (
+        <ProgressRow key={g.key} label={g.label} left={g.left} total={g.total} />
+      ))}
+      {savings.total > 0 ? (
+        <>
+          <Text style={styles.progressLabel}>Ahorro por apartar</Text>
+          <ProgressRow label="No es una deuda" left={savings.left} total={savings.total} />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function ProgressRow({ label, left, total }: { label: string; left: number; total: number }) {
+  const pct = Math.min(100, ((total - left) / total) * 100);
+  return (
+    <View style={styles.progressGroup}>
       <View style={styles.progressRow}>
-        <Text style={styles.progressLabel}>Te queda por pagar</Text>
+        <Text style={[styles.muted, styles.progressName]}>{label}</Text>
         <Text style={styles.progressValue}>
-          <MoneyText value={left} size="md" /> <Text style={styles.muted}>de </Text>
+          <MoneyText value={left} size="sm" /> <Text style={styles.muted}>de </Text>
           <MoneyText value={total} size="sm" style={styles.muted} />
         </Text>
       </View>
@@ -177,6 +200,25 @@ function Progress({ data }: { data: CashPosition }) {
       </View>
     </View>
   );
+}
+
+// ponytail: savings are recognised by name ("Ahorro …"); add a flag on
+// planned_payments if a saving ever gets another name.
+const isSaving = (l: PositionLine) => /^ahorro\b/i.test(plainName(l.name));
+
+function sumLines(lines: PositionLine[]) {
+  // Money kept for a payment leaves with it, so it's part of what's left.
+  const held = lines.reduce((s, l) => s + Number(l.held ?? 0), 0);
+  return {
+    total: lines.reduce((s, l) => s + Number(l.total), 0) + held,
+    left: lines.reduce((s, l) => s + Number(l.amount), 0) + held,
+  };
+}
+
+function windowTitle(w: PositionWindow, first: boolean) {
+  return first
+    ? "Antes de tu próxima nómina"
+    : `Con ${w.income_names.map(plainName).join(" + ") || "lo que entra"} · ${formatIsoDay(w.start)}`;
 }
 
 /** Bills that vary are asked for, not guessed: one chip per bill whose
@@ -232,9 +274,7 @@ function WindowBlock({
   onPay: (line: PositionLine) => void;
   onType: (line: PositionLine) => void;
 }) {
-  const title = first
-    ? "Antes de tu próxima nómina"
-    : `Con ${w.income_names.map(plainName).join(" + ") || "lo que entra"} · ${formatIsoDay(w.start)}`;
+  const title = windowTitle(w, first);
   return (
     <View style={styles.window}>
       <View style={styles.windowHeader}>
@@ -440,7 +480,9 @@ const styles = StyleSheet.create({
   allowTitle: { fontSize: 13, fontWeight: "700" },
   allowMeta: { color: colors.textSecondary, fontSize: 12 },
   progress: { marginTop: 12, gap: 6 },
-  progressRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+  progressGroup: { gap: 4 },
+  progressRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 },
+  progressName: { flex: 1 },
   progressLabel: { color: colors.textPrimary, fontSize: 13, fontWeight: "600" },
   progressValue: { color: colors.textPrimary },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.background, overflow: "hidden" },
