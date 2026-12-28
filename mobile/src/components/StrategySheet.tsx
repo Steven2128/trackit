@@ -108,7 +108,7 @@ export default function StrategySheet({ isVisible, onClose }: Props) {
                 <Ionicons name="warning" size={16} color={colors.warning} />
                 <Text style={styles.warnText}>
                   Con ese abono la deuda no baja — los intereses crecen más rápido que
-                  el pago. Subí el monto mensual.
+                  el pago. Sube el monto mensual.
                 </Text>
               </View>
             ) : (

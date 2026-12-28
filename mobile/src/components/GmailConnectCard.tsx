@@ -102,7 +102,7 @@ export default function GmailConnectCard() {
     } catch (err) {
       const message =
         isAxiosError(err) && err.response?.status === 404
-          ? "Todavía no hay una cuenta de Gmail conectada. Tocá \"Conectar Gmail\" primero."
+          ? "Todavía no hay una cuenta de Gmail conectada. Toca \"Conectar Gmail\" primero."
           : err instanceof Error
             ? err.message
             : "La sincronización falló.";
@@ -123,11 +123,11 @@ export default function GmailConnectCard() {
           ) : null}
         </Text>
       ) : knownDisconnected ? (
-        <Text style={styles.notConnected}>Conectá Gmail para que la app lea los emails de tu banco.</Text>
+        <Text style={styles.notConnected}>Conecta Gmail para que la app lea los emails de tu banco.</Text>
       ) : statusLoading ? (
         <Text style={styles.notConnected}>Revisando la conexión con Gmail…</Text>
       ) : statusError ? (
-        <Text style={styles.notConnected}>No pudimos revisar la conexión con Gmail. Probá sincronizar igual.</Text>
+        <Text style={styles.notConnected}>No pudimos revisar la conexión con Gmail. Prueba sincronizar igual.</Text>
       ) : null}
       <View style={styles.row}>
         <Pressable

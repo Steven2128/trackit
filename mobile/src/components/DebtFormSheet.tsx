@@ -237,7 +237,7 @@ export default function DebtFormSheet({ isVisible, debt, onClose }: Props) {
           />
         </Field>
 
-        <Field label="Cuánto pensás pagar cada vez (opcional)">
+        <Field label="Cuánto piensas pagar cada vez (opcional)">
           <BottomSheetTextInput
             style={styles.input}
             placeholder="Si es más que el mínimo, p.ej. 700.000"
@@ -327,7 +327,7 @@ export default function DebtFormSheet({ isVisible, debt, onClose }: Props) {
             <UploadStatementButton debtId={debt.id} />
             <Text style={styles.hint}>
               ¿Es una tarjeta de crédito cuyo extracto no llega por correo (Banco de Bogotá)?
-              Subí el PDF: actualiza saldo, pago mínimo y fecha límite, y la tarjeta aparece en
+              Sube el PDF: actualiza saldo, pago mínimo y fecha límite, y la tarjeta aparece en
               Tarjetas.
             </Text>
           </View>

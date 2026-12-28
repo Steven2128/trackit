@@ -176,7 +176,7 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
         Alert.alert(
           "Parte compartida inválida",
           nextShares.length === 0
-            ? "Elegí con quién lo compartís."
+            ? "Elige con quién lo compartes."
             : "Cada parte tiene que ser mayor a 0 y entre todas no pasar del monto.",
         );
         return;
@@ -466,7 +466,7 @@ export default function CategoryPickerSheet({ isVisible, transaction, onClose }:
                 ? "¿Quién lo pagó?"
                 : selected === "reimbursement"
                   ? "¿Con quién fue?"
-                  : "¿Con quién lo compartís?"}
+                  : "¿Con quién lo compartes?"}
             </Text>
             <ContactPicker value={contactId} onChange={setContactId} allowNone={!theyPaid} />
           </>

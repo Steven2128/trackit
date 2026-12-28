@@ -129,7 +129,7 @@ export default function NetWorthScreen() {
                 <Pressable
                   style={[styles.rowBody, isWide && styles.rowBodyWide]}
                   onLongPress={() => setEditing({ mode: "setup", kind, name: account.name })}
-                  accessibilityHint="Mantené presionado para reiniciar el saldo"
+                  accessibilityHint="Mantén presionado para reiniciar el saldo"
                 >
                   <Text style={styles.rowName}>{account.name}</Text>
                   <Text style={styles.rowMeta}>
@@ -171,10 +171,10 @@ export default function NetWorthScreen() {
 
         <Text style={styles.footnote}>
           Los bancos no mandan el saldo por email: la app parte del saldo que cargas y le suma o
-          resta cada movimiento. Conciliá cada tanto para ver si se escapó algo.{" "}
+          resta cada movimiento. Concilia cada tanto para ver si se escapó algo.{" "}
           {Platform.OS === "web"
-            ? "Mantené el clic sobre el nombre de una cuenta para reiniciar su saldo."
-            : "Mantené presionada una cuenta para reiniciar su saldo."}
+            ? "Mantén el clic sobre el nombre de una cuenta para reiniciar su saldo."
+            : "Mantén presionada una cuenta para reiniciar su saldo."}
         </Text>
       </ScrollView>
 

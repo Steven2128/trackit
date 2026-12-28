@@ -17,7 +17,7 @@ const PARTS: { key: Key; label: string; max: number; tip: string }[] = [
     key: "budgets",
     label: "Presupuestos",
     max: 25,
-    tip: "Algún presupuesto pasó el 80%: frená ahí lo que queda del mes.",
+    tip: "Algún presupuesto pasó el 80%: frena ahí lo que queda del mes.",
   },
   {
     key: "savings",

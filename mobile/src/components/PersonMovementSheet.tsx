@@ -92,7 +92,7 @@ export default function PersonMovementSheet({ preset, onClose }: Props) {
   function handleSave() {
     if (create.isPending) return;
     if (!contactId) {
-      Alert.alert("Falta la persona", "Elegí con quién fue (o creala con + Nueva).");
+      Alert.alert("Falta la persona", "Elige con quién fue (o créala con + Nueva).");
       return;
     }
     if (total <= 0) {
@@ -278,7 +278,7 @@ const HINTS: Record<PersonMovementKind, string> = {
     "Para plata que te llegó por llave (o en efectivo) sin email del banco. Suma a la cuenta, " +
     "no cuenta como ingreso y baja lo que te debe. Si ya conciliaste ese día, el saldo no se duplica.",
   sent:
-    "Cuando le devolvés plata o le prestás. Resta de la cuenta, no cuenta como gasto y " +
+    "Cuando le devuelves plata o le prestas. Resta de la cuenta, no cuenta como gasto y " +
     "sube lo que te debe (o baja lo que le debes).",
   theyPaid:
     "Un gasto que pagó la otra persona. No mueve tus cuentas: tu parte cuenta como gasto tuyo " +

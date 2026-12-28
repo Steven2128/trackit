@@ -46,7 +46,7 @@ export default function UploadStatementButton({ debtId, label = "Subir extracto 
               ? "Ese PDF no parece un extracto de tarjeta que sepamos leer (Banco de Bogotá o RappiCard)."
               : e instanceof Error
                 ? e.message
-                : "Probá de nuevo.",
+                : "Prueba de nuevo.",
           );
         },
       },

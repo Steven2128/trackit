@@ -491,7 +491,7 @@ export default function CardsScreen() {
         <Ionicons name="card-outline" size={44} color={colors.textSecondary} />
         <Text style={styles.emptyTitle}>Sin tarjetas vinculadas</Text>
         <Text style={[styles.empty, { textAlign: "center" }]}>
-          En Deudas, abrí tu tarjeta y conectala con los correos del banco, o subí el PDF del
+          En Deudas, abre tu tarjeta y conéctala con los correos del banco, o sube el PDF del
           extracto si el banco no lo manda por correo (Banco de Bogotá).
         </Text>
       </View>

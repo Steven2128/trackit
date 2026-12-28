@@ -49,7 +49,7 @@ export default function IncomeSheet({ isVisible, onClose }: Props) {
   function handleSave() {
     const value = parseCOP(amount);
     if (value <= 0 || description.trim() === "") {
-      Alert.alert("Faltan datos", "Poné el monto y de qué es el ingreso.");
+      Alert.alert("Faltan datos", "Pon el monto y de qué es el ingreso.");
       return;
     }
     Keyboard.dismiss();

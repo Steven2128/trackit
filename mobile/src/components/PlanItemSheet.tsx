@@ -169,7 +169,7 @@ export default function PlanItemSheet({ editing, onClose }: Props) {
     const name = form.name.trim();
     const amount = parseCOP(form.amount);
     if (name.length === 0) {
-      Alert.alert("Falta el nombre", "Ponele un nombre.");
+      Alert.alert("Falta el nombre", "Ponle un nombre.");
       return null;
     }
     if (amount <= 0) {
@@ -194,7 +194,7 @@ export default function PlanItemSheet({ editing, onClose }: Props) {
       }
     }
     if (isIncome && day === null) {
-      Alert.alert("Falta el día", "Indicá el día del mes en que te cae este ingreso.");
+      Alert.alert("Falta el día", "Indica el día del mes en que te cae este ingreso.");
       return null;
     }
     if (isIncome && form.early) {

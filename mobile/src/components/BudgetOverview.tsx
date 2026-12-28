@@ -28,7 +28,7 @@ export default function BudgetOverview({ items, onPress }: Props) {
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       onPress={onPress}
-      accessibilityLabel="Presupuesto del mes, tocá para editar límites"
+      accessibilityLabel="Presupuesto del mes, toca para editar límites"
     >
       <View style={styles.rowTop}>
         <Text style={styles.totalLabel}>Total</Text>
@@ -67,7 +67,7 @@ export default function BudgetOverview({ items, onPress }: Props) {
         );
       })}
 
-      <Text style={styles.hint}>Tocá para fijar o editar límites</Text>
+      <Text style={styles.hint}>Toca para fijar o editar límites</Text>
     </Pressable>
   );
 }

@@ -59,7 +59,7 @@ export default function GoalsSummary({
                 ) : g.target_date ? (
                   paydays > 0 ? (
                     <>
-                      Apartá <MoneyText value={perPayday} size="sm" style={styles.strong} /> por
+                      Aparta <MoneyText value={perPayday} size="sm" style={styles.strong} /> por
                       quincena ({paydays}) para llegar el {formatIsoDay(g.target_date)}
                     </>
                   ) : (

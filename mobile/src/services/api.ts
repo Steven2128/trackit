@@ -14,7 +14,8 @@ export const API_URL =
 
 export const api = axios.create({
   baseURL: API_URL,
-  timeout: 15000,
+  // Long enough to outlast a cold start of the sleeping API.
+  timeout: 60000,
 });
 
 type RetriableRequest = InternalAxiosRequestConfig & { _retry?: boolean };
@@ -78,12 +79,12 @@ function friendlyMessage(error: AxiosError): string {
   const status = error.response?.status;
   if (!error.response) {
     return error.code === "ECONNABORTED"
-      ? "El servidor tardó demasiado en responder. Probá de nuevo en un momento."
-      : "No hay conexión con el servidor. Revisá tu internet y probá de nuevo.";
+      ? "El servidor tardó demasiado en responder. Prueba de nuevo en un momento."
+      : "No hay conexión con el servidor. Revisa tu internet y prueba de nuevo.";
   }
-  if (status === 422) return "Algún dato no es válido (¿un monto demasiado grande?). Revisalo y probá de nuevo.";
-  if (status === 401) return "Tu sesión venció. Volvé a iniciar sesión.";
+  if (status === 422) return "Algún dato no es válido (¿un monto demasiado grande?). Revísalo y prueba de nuevo.";
+  if (status === 401) return "Tu sesión venció. Vuelve a iniciar sesión.";
   if (status === 404) return "No encontramos lo que buscabas; puede que ya se haya borrado.";
-  if (status && status >= 500) return "Hubo un error en el servidor. Probá de nuevo en un momento.";
+  if (status && status >= 500) return "Hubo un error en el servidor. Prueba de nuevo en un momento.";
   return error.message;
 }

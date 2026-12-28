@@ -87,7 +87,7 @@ export default function DashboardKpis({
               style={Number(netWorth.net_worth) < 0 ? { color: colors.danger } : undefined}
             />
           ) : (
-            <Text style={styles.empty}>Cargá tus cuentas</Text>
+            <Text style={styles.empty}>Carga tus cuentas</Text>
           )
         }
         meta={

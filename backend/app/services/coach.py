@@ -50,12 +50,12 @@ def sanitize_turns(turns: list[Turn]) -> list[dict[str, str]]:
 
 def extract_reply(response) -> str:
     if getattr(response, "stop_reason", None) == "refusal":
-        return "No pude responder esa consulta. Probá reformularla."
+        return "No pude responder esa consulta. Prueba reformularla."
     text = "".join(
         b.text for b in response.content if getattr(b, "type", None) == "text"
     ).strip()
     if not text:
-        return "No obtuve una respuesta. Probá de nuevo."
+        return "No obtuve una respuesta. Prueba de nuevo."
     return text
 
 

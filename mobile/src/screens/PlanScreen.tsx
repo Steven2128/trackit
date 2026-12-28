@@ -111,7 +111,7 @@ export default function PlanScreen() {
                 {flow.checklist.length > 0 ? (
                   <>
                     <View style={styles.checklistHeader}>
-                      <Text style={styles.sectionLabel}>Al cobrar, pagá en este orden</Text>
+                      <Text style={styles.sectionLabel}>Al cobrar, paga en este orden</Text>
                       <Text style={styles.checklistProgress}>
                         {flow.checklist.filter((c) => c.is_paid).length}/
                         {flow.checklist.length} pagados
@@ -129,7 +129,7 @@ export default function PlanScreen() {
               <View style={styles.emptyBox}>
                 <Ionicons name="map-outline" size={44} color={colors.textSecondary} />
                 <Text style={styles.emptyText}>
-                  Registrá tus ingresos fijos (quincenas, bonificaciones) y tus pagos fijos
+                  Registra tus ingresos fijos (quincenas, bonificaciones) y tus pagos fijos
                   (arriendo, cuotas) para ver cuánto te queda libre cada mes y en qué orden pagar.
                 </Text>
               </View>

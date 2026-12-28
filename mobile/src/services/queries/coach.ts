@@ -25,6 +25,6 @@ export function coachErrorMessage(err: unknown): string {
   if (detail === "coach_not_configured") {
     return "El coach todavía no está activado en el servidor (falta la clave de Anthropic).";
   }
-  if (detail === "coach_rate_limit") return "Demasiadas consultas seguidas. Probá en un minuto.";
-  return "No pude consultar al coach. Probá de nuevo.";
+  if (detail === "coach_rate_limit") return "Demasiadas consultas seguidas. Prueba en un minuto.";
+  return "No pude consultar al coach. Prueba de nuevo.";
 }

@@ -71,7 +71,7 @@ export default function ConnectGmailScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>Conectar Gmail</Text>
       <Text style={styles.subtitle}>
-        Autorizá a TrackIt a leer los emails de notificación de tu banco. Solo
+        Autoriza a TrackIt a leer los emails de notificación de tu banco. Solo
         pedimos acceso de lectura y guardamos los tokens cifrados.
       </Text>
 

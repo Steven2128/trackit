@@ -20,7 +20,7 @@ import {
 import { colors } from "../theme/colors";
 import { pageStyle, useIsWide } from "../theme/layout";
 
-const CHECK_IN = "Hacé el check-in de mi quincena: cuánto entró, cuánto falta pagar, cuánto es libre de verdad, cómo voy con el gasto diario y qué debería hacer.";
+const CHECK_IN = "Haz el check-in de mi quincena: cuánto entró, cuánto falta pagar, cuánto es libre de verdad, cómo voy con el gasto diario y qué debería hacer.";
 const DID_I_OVERSPEND = "¿Me pasé? Compara mi gasto con los presupuestos y con lo que puedo gastar por día, y dime qué categorías pesan más.";
 
 export default function CoachScreen() {

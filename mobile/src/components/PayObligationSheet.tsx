@@ -155,7 +155,7 @@ export default function PayObligationSheet({ line, onClose }: Props) {
           </>
         ) : paid > 0 && !recorded.isLoading ? (
           <Text style={styles.small}>
-            Lo marcaste como pagado desde el Plan del mes; desmarcalo ahí para deshacerlo.
+            Lo marcaste como pagado desde el Plan del mes; desmárcalo ahí para deshacerlo.
           </Text>
         ) : null}
 
@@ -201,7 +201,7 @@ export default function PayObligationSheet({ line, onClose }: Props) {
                 ? held > 0
                   ? "También lo resto de tu efectivo, junto con la parte que no es tuya si completas el pago."
                   : "También lo resto de tu efectivo."
-                : "El movimiento del banco llega solo por email; acá solo lo marcás como pagado."}
+                : "El movimiento del banco llega solo por email; acá solo lo marcas como pagado."}
             </Text>
 
             <Text style={styles.label}>¿Cuándo?</Text>

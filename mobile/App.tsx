@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import ServerWakeNotice from "./src/components/ServerWakeNotice";
 import RootNavigator from "./src/navigation/RootNavigator";
 import { colors } from "./src/theme/colors";
 import { installTooltips } from "./src/utils/tooltips";
@@ -27,6 +28,7 @@ export default function App() {
         <SafeAreaProvider>
           <StatusBar style="light" />
           <RootNavigator />
+          <ServerWakeNotice />
         </SafeAreaProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

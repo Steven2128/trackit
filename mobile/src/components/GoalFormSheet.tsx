@@ -70,7 +70,7 @@ export default function GoalFormSheet({ isVisible, goal, onClose }: Props) {
     const name = form.name.trim();
     const target = parseCOP(form.target);
     if (name.length === 0) {
-      Alert.alert("Falta el nombre", "Ponele un nombre a la meta.");
+      Alert.alert("Falta el nombre", "Ponle un nombre a la meta.");
       return null;
     }
     if (target <= 0) {
@@ -79,7 +79,7 @@ export default function GoalFormSheet({ isVisible, goal, onClose }: Props) {
     }
     const date = form.date.trim();
     if (date !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      Alert.alert("Fecha inválida", "Usá el formato AAAA-MM-DD, p.ej. 2026-12-31.");
+      Alert.alert("Fecha inválida", "Usa el formato AAAA-MM-DD, p.ej. 2026-12-31.");
       return null;
     }
     const current = form.current.trim() === "" ? 0 : parseCOP(form.current);

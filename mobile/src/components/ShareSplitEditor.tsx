@@ -53,7 +53,7 @@ export default function ShareSplitEditor({ total, rows, onChange }: Props) {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>¿Con quién lo compartís?</Text>
+      <Text style={styles.label}>¿Con quién lo compartes?</Text>
       <ContactPicker
         value={rows.map((r) => r.contactId)}
         onChange={toggle}
@@ -89,13 +89,13 @@ export default function ShareSplitEditor({ total, rows, onChange }: Props) {
             ) : (
               <>
                 Tu parte: <MoneyText value={String(mine)} size="sm" /> — es lo que cuenta como
-                gasto. Cuando cada uno te devuelva, registralo como Reembolso.
+                gasto. Cuando cada uno te devuelva, regístralo como Reembolso.
               </>
             )}
           </Text>
         </>
       ) : (
-        <Text style={styles.hint}>Elegí una o varias personas.</Text>
+        <Text style={styles.hint}>Elige una o varias personas.</Text>
       )}
     </View>
   );
