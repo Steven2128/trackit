@@ -23,6 +23,7 @@ from app.api.routes import (
     merchant_category_rules,
     notifications,
     plan,
+    diary,
     public_pages,
     subscriptions,
     transactions,
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
     app.include_router(subscriptions.router)
     app.include_router(goals.router)
     app.include_router(plan.router)
+    app.include_router(diary.router)
     app.include_router(coach.router)
     app.include_router(insights.router)
     app.include_router(notifications.router)

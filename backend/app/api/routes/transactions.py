@@ -70,7 +70,7 @@ EXCLUDED_FROM_RECEIVED_CATEGORIES = ("transfer", "debt_payment", "reimbursement"
 # categorizer rules plus the layers reserved to transfer_matcher/parsers.
 ALLOWED_CATEGORIES = {rule.category for rule in RULES} | set(
     EXCLUDED_FROM_SPENT_CATEGORIES + EXCLUDED_FROM_RECEIVED_CATEGORIES
-)
+) | {"gustos"}  # built in: it also counts entertainment (services/budget_month.py)
 
 # User-defined categories are free-form slugs (mobile slugifies the display
 # name). No registry table — a custom category exists while a budget or a

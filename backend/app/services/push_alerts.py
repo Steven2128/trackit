@@ -21,10 +21,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time_utils import current_month_local, month_filter, user_tz
-from app.models.budget import Budget
 from app.models.income_source import IncomeSource
 from app.models.planned_payment import PlannedPayment
 from app.models.transaction import OWN_AMOUNT, Transaction, TransactionType
+from app.services.budget_month import load_limits, spent_for
 from app.services.budget_status import budget_alert_status, budget_pct
 from app.services.cash_flow import (
     IncomeLike,
@@ -139,8 +139,7 @@ async def collect_user_alerts(db: AsyncSession, user_id) -> list[PushAlert]:
     month = current_month_local()
     month_clauses = month_filter(month)
 
-    budgets_result = await db.execute(select(Budget).where(Budget.user_id == user_id))
-    budgets = budgets_result.scalars().all()
+    budgets = await load_limits(db, user_id, month)
     snapshots: list[BudgetSnapshot] = []
     if budgets:
         spent_rows = await db.execute(
@@ -158,11 +157,11 @@ async def collect_user_alerts(db: AsyncSession, user_id) -> list[PushAlert]:
         spent_by_category = {row.category: Decimal(row.total) for row in spent_rows.all()}
         snapshots = [
             BudgetSnapshot(
-                category=b.category,
-                spent=spent_by_category.get(b.category, Decimal("0")),
-                monthly_limit=b.monthly_limit,
+                category=category,
+                spent=spent_for(category, spent_by_category),
+                monthly_limit=limit,
             )
-            for b in budgets
+            for category, limit in budgets.items()
         ]
 
     incomes_result = await db.execute(

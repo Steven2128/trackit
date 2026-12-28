@@ -13,6 +13,7 @@ import BudgetsScreen from "../screens/BudgetsScreen";
 import CardsScreen from "../screens/CardsScreen";
 import DashboardScreen from "../screens/DashboardScreen";
 import DebtTrackerScreen from "../screens/DebtTrackerScreen";
+import DiaryScreen from "../screens/DiaryScreen";
 import CalmScreen from "../screens/CalmScreen";
 import CoachScreen from "../screens/CoachScreen";
 import GoalsScreen from "../screens/GoalsScreen";
@@ -43,6 +44,7 @@ export type AppTabParamList = {
   More: undefined;
   Cards: undefined;
   Plan: undefined;
+  Diary: undefined;
   Goals: undefined;
   Coach: undefined;
   Calm: undefined;
@@ -61,6 +63,7 @@ const TAB_ICONS: Record<keyof AppTabParamList, { active: IconName; inactive: Ico
   More: { active: "grid", inactive: "grid-outline" },
   Cards: { active: "card", inactive: "card-outline" },
   Plan: { active: "map", inactive: "map-outline" },
+  Diary: { active: "calendar", inactive: "calendar-outline" },
   Goals: { active: "flag", inactive: "flag-outline" },
   Coach: { active: "chatbubbles", inactive: "chatbubbles-outline" },
   Calm: { active: "leaf", inactive: "leaf-outline" },
@@ -68,9 +71,9 @@ const TAB_ICONS: Record<keyof AppTabParamList, { active: IconName; inactive: Ico
   Profile: { active: "person-circle", inactive: "person-circle-outline" },
 };
 
-const PLANNING_TABS = new Set<string>(["Plan", "Goals", "Coach", "Calm", "NetWorth"]);
+const PLANNING_TABS = new Set<string>(["Plan", "Diary", "Goals", "Coach", "Calm", "NetWorth"]);
 // No button in the phone bottom bar: reached through "Más".
-const SECONDARY_TABS = new Set<string>(["Subscriptions", "Cards", "Plan", "Goals", "Coach", "Calm", "NetWorth", "Profile"]);
+const SECONDARY_TABS = new Set<string>(["Subscriptions", "Cards", "Plan", "Diary", "Goals", "Coach", "Calm", "NetWorth", "Profile"]);
 // Not in the sidebar's main list (Profile is pinned at its bottom instead).
 const SIDEBAR_SKIP = new Set<string>(["More", "Profile"]);
 
@@ -416,6 +419,7 @@ export default function AppStack() {
       <Tab.Screen name="More" component={MoreScreen} options={{ title: "Más" }} />
       <Tab.Screen name="Cards" component={CardsScreen} options={{ title: "Tarjetas" }} />
       <Tab.Screen name="Plan" component={PlanScreen} options={{ title: "Plan del mes" }} />
+      <Tab.Screen name="Diary" component={DiaryScreen} options={{ title: "Diario" }} />
       <Tab.Screen name="Goals" component={GoalsScreen} options={{ title: "Metas de ahorro" }} />
       <Tab.Screen name="Coach" component={CoachScreen} options={{ title: "Coach financiero" }} />
       <Tab.Screen name="Calm" component={CalmScreen} options={{ title: "Tranquilo" }} />

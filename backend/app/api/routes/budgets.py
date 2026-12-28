@@ -1,7 +1,8 @@
 """Budget CRUD + monthly status with 80%/100% alert levels.
 
 `PUT /budgets/{category}` upserts — one budget per (user, category), the
-limit applies to every month until changed. `GET /budgets/status` joins each
+limit applies to every month until changed; with `?month=YYYY-MM` it sets the
+limit of that month only (and `DELETE ?month=` goes back to the general one). `GET /budgets/status` joins each
 budget with the month's debit total for that category (same local-month
 windowing as /transactions/summary).
 """
@@ -17,6 +18,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.api.routes.transactions import ALLOWED_CATEGORIES
 from app.core.time_utils import current_month_local, month_filter
 from app.models.budget import Budget
+from app.models.budget_month import BudgetMonth
 from app.models.merchant_category_rule import MerchantCategoryRule
 from app.models.transaction import OWN_AMOUNT, Transaction, TransactionType
 from app.schemas.budget import (
@@ -26,9 +28,21 @@ from app.schemas.budget import (
     BudgetStatusResponse,
     BudgetUpsert,
 )
+from app.services.budget_month import load_limits, spent_for
 from app.services.budget_status import budget_alert_status, budget_pct
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
+
+
+async def _override(db, user_id, category: str, month: str) -> BudgetMonth | None:
+    result = await db.execute(
+        select(BudgetMonth).where(
+            BudgetMonth.user_id == user_id,
+            BudgetMonth.category == category,
+            BudgetMonth.month == month,
+        )
+    )
+    return result.scalar_one_or_none()
 
 
 @router.get("", response_model=list[BudgetOut])
@@ -45,6 +59,7 @@ async def upsert_budget(
     payload: BudgetUpsert,
     current_user: CurrentUser,
     db: DbSession,
+    month: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
 ) -> BudgetOut:
     result = await db.execute(
         select(Budget).where(
@@ -52,6 +67,22 @@ async def upsert_budget(
         )
     )
     budget = result.scalar_one_or_none()
+    if month is not None and budget is not None:
+        override = await _override(db, current_user.id, category, month)
+        if override is None:
+            db.add(
+                BudgetMonth(
+                    user_id=current_user.id,
+                    category=category,
+                    month=month,
+                    monthly_limit=payload.monthly_limit,
+                )
+            )
+        else:
+            override.monthly_limit = payload.monthly_limit
+        await db.commit()
+        return BudgetOut.model_validate(budget)
+    # No budget yet: that first limit is also the general one.
     if budget is None:
         budget = Budget(
             user_id=current_user.id,
@@ -108,6 +139,11 @@ async def rename_budget_category(
             )
         budget.category = payload.new_category
         await db.execute(
+            update(BudgetMonth)
+            .where(BudgetMonth.user_id == current_user.id, BudgetMonth.category == category)
+            .values(category=payload.new_category)
+        )
+        await db.execute(
             update(Transaction)
             .where(
                 Transaction.user_id == current_user.id,
@@ -131,8 +167,18 @@ async def rename_budget_category(
 
 @router.delete("/{category}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_budget(
-    category: str, current_user: CurrentUser, db: DbSession
+    category: str,
+    current_user: CurrentUser,
+    db: DbSession,
+    month: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
 ) -> None:
+    if month is not None:
+        override = await _override(db, current_user.id, category, month)
+        if override is not None:
+            await db.delete(override)
+            await db.commit()
+        return
+
     result = await db.execute(
         select(Budget).where(
             Budget.user_id == current_user.id, Budget.category == category
@@ -144,6 +190,11 @@ async def delete_budget(
             status_code=status.HTTP_404_NOT_FOUND, detail="budget_not_found"
         )
     await db.delete(budget)
+    await db.execute(
+        delete(BudgetMonth).where(
+            BudgetMonth.user_id == current_user.id, BudgetMonth.category == category
+        )
+    )
 
     # A custom category only exists through the rows that reference it —
     # deleting its budget deletes the category, so linked transactions fall
@@ -198,16 +249,19 @@ async def budgets_status(
         row.category: Decimal(row.total) for row in spent_rows.all()
     }
 
+    limits = await load_limits(db, current_user.id, resolved_month)
     items = []
     for budget in budgets:
-        spent = spent_by_category.get(budget.category, Decimal("0"))
+        spent = spent_for(budget.category, spent_by_category)
+        limit = limits[budget.category]
         items.append(
             BudgetStatusItem(
                 category=budget.category,
-                monthly_limit=budget.monthly_limit,
+                monthly_limit=limit,
+                default_limit=budget.monthly_limit,
                 spent=spent,
-                pct=budget_pct(spent, budget.monthly_limit),
-                status=budget_alert_status(spent, budget.monthly_limit),
+                pct=budget_pct(spent, limit),
+                status=budget_alert_status(spent, limit),
             )
         )
 

@@ -24,7 +24,7 @@ import { useCategoryRules, useDeleteCategoryRule } from "../services/queries/cat
 import { colors } from "../theme/colors";
 import { pageStyle } from "../theme/layout";
 import { CATEGORIES, INTERNAL_CATEGORIES, customCategoryKeys, getCategory } from "../utils/categories";
-import { humanizeMonth } from "../utils/dates";
+import { currentMonthYYYYMM, humanizeMonth, shiftMonth } from "../utils/dates";
 import { Alert } from "../utils/alert";
 
 // Budgets make sense for spending categories only — internal movements
@@ -40,7 +40,8 @@ const STATUS_COLOR: Record<BudgetAlertStatus, string> = {
 };
 
 export default function BudgetsScreen() {
-  const { data, isLoading, isError, refetch, isRefetching } = useBudgetStatus();
+  const [month, setMonth] = useState(currentMonthYYYYMM());
+  const { data, isLoading, isError, refetch, isRefetching } = useBudgetStatus(month);
   const [editing, setEditing] = useState<{ category: string; limit: string | null } | null>(null);
   const [creatingCustom, setCreatingCustom] = useState(false);
   const deleteMut = useDeleteBudget();
@@ -133,7 +134,23 @@ export default function BudgetsScreen() {
           />
         }
       >
-        <Text style={styles.monthLabel}>{humanizeMonth(data.month)}</Text>
+        <View style={styles.monthRow}>
+          <Pressable
+            onPress={() => setMonth(shiftMonth(month, -1))}
+            hitSlop={10}
+            accessibilityLabel="Mes anterior"
+          >
+            <Ionicons name="chevron-back" size={20} color={colors.primary} />
+          </Pressable>
+          <Text style={styles.monthLabel}>{humanizeMonth(data.month)}</Text>
+          <Pressable
+            onPress={() => setMonth(shiftMonth(month, 1))}
+            hitSlop={10}
+            accessibilityLabel="Mes siguiente"
+          >
+            <Ionicons name="chevron-forward" size={20} color={colors.primary} />
+          </Pressable>
+        </View>
 
         {alerts.length > 0 ? (
           <View style={styles.alertBox}>
@@ -295,6 +312,11 @@ export default function BudgetsScreen() {
         category={editing?.category ?? null}
         currentLimit={editing?.limit ?? null}
         createCustom={creatingCustom}
+        month={month}
+        monthOnly={(() => {
+          const item = editing ? byCategory.get(editing.category) : undefined;
+          return !!item && Number(item.monthly_limit) !== Number(item.default_limit);
+        })()}
         onClose={() => {
           setEditing(null);
           setCreatingCustom(false);
@@ -341,6 +363,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textTransform: "uppercase",
     letterSpacing: 0.6,
+  },
+  monthRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
   alertBox: {

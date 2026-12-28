@@ -20,11 +20,11 @@ from app.core.time_utils import (
     not_in_excluded,
     user_tz,
 )
-from app.models.budget import Budget
 from app.models.debt import Debt
 from app.models.income_source import IncomeSource
 from app.models.savings_goal import SavingsGoal
 from app.models.transaction import OWN_AMOUNT, Transaction, TransactionType
+from app.services.budget_month import load_limits, spent_for
 from app.services.budget_status import budget_alert_status
 from app.services.health_score import compute_health_score
 from app.services.spending_anomalies import SpendingAnomaly, detect_anomalies
@@ -155,10 +155,7 @@ async def health_score(
     # Budget adherence this month.
     month = current_month_local()
     start, end = month_bounds(month)
-    budgets_result = await db.execute(
-        select(Budget).where(Budget.user_id == current_user.id)
-    )
-    budgets = budgets_result.scalars().all()
+    budgets = await load_limits(db, current_user.id, month)
     warning = exceeded = 0
     if budgets:
         spent_rows = await db.execute(
@@ -175,10 +172,8 @@ async def health_score(
             .group_by(Transaction.category)
         )
         spent_by_category = {row.category: Decimal(row.total) for row in spent_rows.all()}
-        for b in budgets:
-            status_ = budget_alert_status(
-                spent_by_category.get(b.category, Decimal("0")), b.monthly_limit
-            )
+        for category, limit in budgets.items():
+            status_ = budget_alert_status(spent_for(category, spent_by_category), limit)
             if status_ == "warning":
                 warning += 1
             elif status_ == "exceeded":

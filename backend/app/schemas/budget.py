@@ -27,7 +27,8 @@ class BudgetOut(BaseModel):
 
 class BudgetStatusItem(BaseModel):
     category: str
-    monthly_limit: Decimal
+    monthly_limit: Decimal  # the one that applies to the month asked for
+    default_limit: Decimal  # the general one
     spent: Decimal
     pct: Decimal
     status: str  # "ok" | "warning" | "exceeded"

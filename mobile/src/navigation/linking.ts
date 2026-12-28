@@ -32,6 +32,7 @@ export function buildLinking(signedIn: boolean): AnyLinking | undefined {
         More: "mas",
         Cards: "tarjetas",
         Plan: "plan",
+        Diary: "diario",
         Goals: "metas",
         Coach: "coach",
         Calm: "tranquilo",

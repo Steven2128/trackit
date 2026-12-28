@@ -226,3 +226,20 @@ def test_undo_puts_the_held_money_back(reconcile_calls) -> None:
     assert isinstance(hold, FundHold)
     assert (hold.amount, hold.planned_payment_id) == (Decimal("550000"), RENT.id)
     assert session.deleted == [tx, record]
+
+
+def test_paying_the_sobre_in_cash_counts_as_groceries(reconcile_calls) -> None:
+    sobre = SimpleNamespace(id=uuid.uuid4(), name="Sobre mercado")
+    session = _FakeSession(sobre)
+    resp = _client(session).post(
+        "/obligation-payments",
+        json={
+            "planned_payment_id": str(sobre.id),
+            "due_date": date.today().isoformat(),
+            "amount": "200000",
+            "from_cash": True,
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    tx = next(o for o in session.added if isinstance(o, Transaction))
+    assert tx.category == "mercado"

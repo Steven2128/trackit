@@ -1,7 +1,9 @@
 from app.models.account import Account, AccountAdjustment, AccountKind
 from app.models.budget import Budget
+from app.models.budget_month import BudgetMonth
 from app.models.card_statement import SavedStatement, SavedStatementLine
 from app.models.contact import Contact
+from app.models.day_note import DayNote
 from app.models.debt import Debt
 from app.models.fund_hold import FundHold
 from app.models.income_source import IncomeSource
@@ -22,7 +24,9 @@ __all__ = [
     "AccountAdjustment",
     "AccountKind",
     "Budget",
+    "BudgetMonth",
     "Contact",
+    "DayNote",
     "Debt",
     "FundHold",
     "IncomeSource",

@@ -20,10 +20,10 @@ from sqlalchemy import func, select
 from app.api.deps import CurrentUser, DbSession
 from app.api.routes.plan import cash_position
 from app.core.time_utils import current_month_local, month_bounds, user_tz
-from app.models.budget import Budget
 from app.models.debt import Debt
 from app.models.savings_goal import SavingsGoal
 from app.models.transaction import OWN_AMOUNT, Transaction, TransactionType
+from app.services.budget_month import load_limits, spent_for
 from app.services.budget_status import budget_pct
 from app.services.coach import (
     MAX_CONTENT_CHARS,
@@ -125,14 +125,12 @@ async def _load_snapshot(current_user, db) -> str:
 
     budgets = [
         {
-            "categoria": b.category,
-            "limite": b.monthly_limit,
-            "gastado": (spent := by_month.get(this_month, {}).get(b.category, Decimal("0"))),
-            "pct": budget_pct(spent, b.monthly_limit),
+            "categoria": category,
+            "limite": limit,
+            "gastado": (spent := spent_for(category, by_month.get(this_month, {}))),
+            "pct": budget_pct(spent, limit),
         }
-        for b in (await db.execute(select(Budget).where(Budget.user_id == current_user.id)))
-        .scalars()
-        .all()
+        for category, limit in (await load_limits(db, current_user.id, this_month)).items()
     ]
 
     recent_rows = (

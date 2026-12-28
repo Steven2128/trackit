@@ -16,7 +16,6 @@ from sqlalchemy import func, select
 from app.api.deps import CurrentUser, DbSession
 from app.core.time_utils import current_month_local, user_tz
 from app.models.account import AccountKind
-from app.models.budget import Budget
 from app.models.debt import Debt
 from app.models.fund_hold import FundHold
 from app.models.income_source import IncomeSource
@@ -46,6 +45,7 @@ from app.schemas.plan import (
     PositionWindowOut,
     UpcomingPaymentOut,
 )
+from app.services.budget_month import load_limits
 from app.services.cash_flow import IncomeLike, PaymentLike, compute_cash_flow
 from app.services.cash_position import AmountStatus, compute_position, fortnight_bounds
 from app.services.cash_position_sources import (
@@ -64,6 +64,7 @@ from app.services.cash_position_sources import (
     records_since,
 )
 from app.services.daily_allowance import ESSENTIAL_CATEGORIES, daily_allowance, is_discretionary
+from app.services.diary import is_sobre
 from app.services.net_worth import keep_cash_reconciled, net_worth
 from app.services.partner_money import hold_name
 
@@ -371,12 +372,14 @@ async def cash_position(
     # The basics to keep apart (groceries, food, transport): the user's own
     # monthly budgets, halved per fortnight, minus what this fortnight took.
     limits = {
-        b.category: b.monthly_limit
-        for b in (await db.execute(select(Budget).where(Budget.user_id == current_user.id)))
-        .scalars()
-        .all()
-        if b.category in ESSENTIAL_CATEGORIES
+        category: limit
+        for category, limit in (await load_limits(db, current_user.id, f"{today:%Y-%m}")).items()
+        if category in ESSENTIAL_CATEGORIES
     }
+    # With a grocery sobre among the payments, it is the grocery money: also
+    # keeping the budget apart would reserve it twice.
+    if any(is_sobre(p.name) for p in payments):
+        limits.pop("mercado", None)
     fortnight_start = datetime.combine(fortnight_bounds(today)[0], time.min, tz)
     spent_this_fortnight = {
         category: Decimal(total)
@@ -696,7 +699,8 @@ async def create_obligation_payment(
         )
     if payload.planned_payment_id is not None:
         parent = await _get_own(PlannedPayment, payload.planned_payment_id, current_user.id, db)
-        merchant, category = parent.name, None
+        # The grocery sobre is spending, filed where groceries go.
+        merchant, category = parent.name, "mercado" if is_sobre(parent.name) else None
     else:
         parent = await _get_own(Debt, payload.debt_id, current_user.id, db)
         # Paying a card isn't spending: its purchases already were.

@@ -42,6 +42,7 @@ export const CATEGORIES: CategoryDef[] = [
   { key: "shopping", label: "Compras", icon: "bag-handle", color: "#E88BB6" },
   { key: "health", label: "Salud", icon: "medkit", color: "#E5484D" },
   { key: "entertainment", label: "Entretenimiento", icon: "film", color: "#B98CF0" },
+  { key: "gustos", label: "Gustos", icon: "happy", color: "#F0A35E" },
   { key: "subscriptions", label: "Suscripciones", icon: "repeat", color: "#5B8DEF" },
   { key: "transfer", label: "Transferencia", icon: "swap-horizontal", color: "#A3A8B3" },
   { key: "cash_withdrawal", label: "Retiro", icon: "cash", color: "#D9A053" },

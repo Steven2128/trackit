@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetTextInput, BottomSheetView } from "./sheet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -8,11 +9,17 @@ import {
   View,
 } from "react-native";
 
-import { useDeleteBudget, useRenameBudget, useUpsertBudget } from "../services/queries/budgets";
+import {
+  useClearMonthBudget,
+  useDeleteBudget,
+  useRenameBudget,
+  useUpsertBudget,
+} from "../services/queries/budgets";
 import CategoryIcon from "./CategoryIcon";
 import { colors } from "../theme/colors";
 import { getCategory, slugifyCategory, CATEGORIES } from "../utils/categories";
 import { formatCOPInput, parseCOP, toCOPInput } from "../utils/currency";
+import { currentMonthYYYYMM, humanizeMonth } from "../utils/dates";
 import { Alert } from "../utils/alert";
 import { useWebSheet } from "./useWebSheet";
 
@@ -22,6 +29,9 @@ type Props = {
   category: string | null;
   currentLimit: string | null;
   createCustom?: boolean;
+  /** Month shown on screen (YYYY-MM) and whether it already has its own limit. */
+  month: string;
+  monthOnly: boolean;
   onClose: () => void;
 };
 
@@ -30,6 +40,8 @@ export default function BudgetFormSheet({
   category,
   currentLimit,
   createCustom = false,
+  month,
+  monthOnly,
   onClose,
 }: Props) {
   const sheetRef = useRef<BottomSheet>(null);
@@ -37,13 +49,18 @@ export default function BudgetFormSheet({
   const [limit, setLimit] = useState("");
   const [customName, setCustomName] = useState("");
   const hasBudget = currentLimit !== null;
+  // Editing another month defaults to that month only.
+  const [onlyMonth, setOnlyMonth] = useState(false);
+  useEffect(() => {
+    setOnlyMonth(monthOnly || month !== currentMonthYYYYMM());
+  }, [isVisible, month, monthOnly]);
 
   const isCustomCategory =
     category !== null && !CATEGORIES.some((c) => c.key === category);
   // Custom categories get an editable name both when creating and editing.
   const showNameField = createCustom || isCustomCategory;
   const snapPoints = useMemo(
-    () => [showNameField ? "60%" : getCategory(category).image ? "62%" : "45%"],
+    () => [showNameField ? "65%" : getCategory(category).image ? "68%" : "52%"],
     [showNameField, category],
   );
 
@@ -62,7 +79,9 @@ export default function BudgetFormSheet({
   const upsertMut = useUpsertBudget();
   const deleteMut = useDeleteBudget();
   const renameMut = useRenameBudget();
-  const busy = upsertMut.isPending || deleteMut.isPending || renameMut.isPending;
+  const clearMut = useClearMonthBudget();
+  const busy =
+    upsertMut.isPending || deleteMut.isPending || renameMut.isPending || clearMut.isPending;
   const cat = getCategory(category);
 
   async function handleSave() {
@@ -100,7 +119,12 @@ export default function BudgetFormSheet({
       await upsertMut.mutateAsync({
         category: targetCategory,
         monthly_limit: amount.toString(),
+        month: hasBudget && onlyMonth ? month : undefined,
       });
+      // "For every month" also drops this month's exception, or it'd hide it.
+      if (hasBudget && !onlyMonth && monthOnly) {
+        await clearMut.mutateAsync({ category: targetCategory, month });
+      }
       onClose();
     } catch (e) {
       const status = (e as { response?: { status?: number } })?.response?.status;
@@ -191,6 +215,22 @@ export default function BudgetFormSheet({
           />
         </View>
 
+        {hasBudget ? (
+          <Pressable
+            style={styles.monthToggle}
+            onPress={() => setOnlyMonth((v) => !v)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: onlyMonth }}
+          >
+            <Ionicons
+              name={onlyMonth ? "checkbox" : "square-outline"}
+              size={20}
+              color={colors.primary}
+            />
+            <Text style={styles.monthText}>Solo para {humanizeMonth(month)}</Text>
+          </Pressable>
+        ) : null}
+
         <Pressable
           style={[styles.saveBtn, busy && { opacity: 0.5 }]}
           disabled={busy}
@@ -227,6 +267,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   field: { marginBottom: 12 },
+  monthToggle: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
+  monthText: { color: colors.textPrimary, fontSize: 13 },
   label: {
     color: colors.textSecondary,
     fontSize: 10,
