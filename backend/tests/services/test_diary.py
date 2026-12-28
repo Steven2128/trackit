@@ -73,3 +73,18 @@ def test_sobre_is_recognised_by_name() -> None:
     assert is_sobre("Sobre mercado · quincena 5")
     assert not is_sobre("Sobre de temporada")
     assert not is_sobre(None)
+
+
+def test_fixed_bills_show_on_their_day_without_touching_the_cap() -> None:
+    d = diary(
+        [
+            DiaryTx(date(2027, 1, 5), "bills", D("43000"), "Internet"),
+            DiaryTx(date(2027, 1, 5), None, D("17000"), "Gas", fixed=True),
+            DiaryTx(date(2027, 1, 5), "debt_payment", D("171000"), "Banco"),
+            DiaryTx(date(2027, 1, 5), "transfer", D("500000"), "Propia"),
+        ]
+    )
+    day = d.days[-1]
+    assert day.fixed == {"bills": D("60000"), "debt_payment": D("171000")}
+    assert day.total == D("0")
+    assert d.balance == D("75000")

@@ -10,6 +10,7 @@ class DiaryDayOut(BaseModel):
     day: date
     total: Decimal
     groups: dict[str, Decimal]
+    fixed: dict[str, Decimal]
     note: str | None
 
 

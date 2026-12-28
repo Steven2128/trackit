@@ -19,6 +19,8 @@ from app.services.daily_allowance import NOT_DISCRETIONARY
 
 ZERO = Decimal("0")
 _GROUPS = ("mercado", "food", "transport")
+# Paid on the day but not daily spending: listed apart, outside the cap.
+_FIXED = ("bills", "arriendo", "debt_payment")
 _SOBRE = re.compile(r"^sobre (de )?mercado", re.IGNORECASE)
 
 
@@ -32,6 +34,7 @@ class DiaryTx:
     category: str | None
     amount: Decimal  # the user's own part
     merchant: str | None
+    fixed: bool = False  # recorded as the payment of a fixed bill
 
 
 @dataclass
@@ -39,6 +42,7 @@ class DiaryDay:
     day: date
     total: Decimal = ZERO
     groups: dict[str, Decimal] = field(default_factory=dict)
+    fixed: dict[str, Decimal] = field(default_factory=dict)
     note: str | None = None
 
 
@@ -78,7 +82,13 @@ def build_diary(
     gustos_spent = ZERO
     for tx in txs:
         entry = days.get(tx.day)
-        if entry is None or tx.category in NOT_DISCRETIONARY:
+        if entry is None:
+            continue
+        if tx.category in _FIXED or (tx.fixed and not is_sobre(tx.merchant)):
+            key = tx.category if tx.category in _FIXED else "bills"
+            entry.fixed[key] = entry.fixed.get(key, ZERO) + tx.amount
+            continue
+        if tx.category in NOT_DISCRETIONARY:
             continue
         if is_sobre(tx.merchant):
             sobre += tx.amount

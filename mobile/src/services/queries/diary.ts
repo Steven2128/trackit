@@ -6,6 +6,7 @@ export type DiaryDay = {
   day: string;
   total: string;
   groups: Record<string, string>;
+  fixed: Record<string, string>;
   note: string | null;
 };
 

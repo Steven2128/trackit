@@ -55,9 +55,14 @@ async def diary(current_user: CurrentUser, db: DbSession) -> DiaryOut:
         )
     ).all()
     txs = [
-        DiaryTx(r.occurred_at.astimezone(tz).date(), r.category, r.own, r.merchant)
+        DiaryTx(
+            r.occurred_at.astimezone(tz).date(),
+            r.category,
+            r.own,
+            r.merchant,
+            fixed=r.id in bill_tx_ids,
+        )
         for r in rows
-        if r.id not in bill_tx_ids or is_sobre(r.merchant)
     ]
     names = (
         await db.execute(

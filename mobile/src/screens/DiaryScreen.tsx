@@ -142,6 +142,12 @@ function DayCard({ day, cap }: { day: DiaryDay; cap: number | null }) {
           <MoneyText value={value} size="sm" />
         </View>
       ))}
+      {Object.entries(day.fixed ?? {}).map(([key, value]) => (
+        <View key={key} style={styles.row}>
+          <Text style={styles.muted}>{groupLabel(key)} · fijo, no cuenta en el tope</Text>
+          <MoneyText value={value} size="sm" style={styles.muted} />
+        </View>
+      ))}
       {draft === null ? (
         <Pressable onPress={() => setDraft(day.note ?? "")} hitSlop={6}>
           <Text style={day.note ? styles.note : styles.addNote}>
